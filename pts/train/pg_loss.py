@@ -29,6 +29,12 @@ a separate weight w = exp(old_logp - beh_logp) corrects for having sampled from 
     "tis"   w = min(w, cap)          truncated importance sampling: bounded variance
     "mis"   w if lo <= w <= hi else 0  masked IS (IcePop-style): drop tokens whose
                                        sampler and trainer disagree too much
+    "seq_mis"  one weight per SEQUENCE, exp(sum_t (old_logp - beh_logp)), zeroed for the
+               whole sequence if it is outside [seq_low, seq_high]. TRL's default
+               ("sequence_mask", upper bound 3, no lower bound). A sequence-level ratio
+               is the exact likelihood ratio of the whole completion, but it compounds
+               per-token mismatch, so long completions are masked more often.
+    "seq_tis"  the same per-sequence weight, truncated into [seq_low, seq_high].
     w is detached: it reweights the gradient, it is not optimized.
 
 KL penalty (beta > 0): the k3 estimator of KL(pi_theta || pi_ref) per token,
@@ -58,7 +64,7 @@ from typing import Literal
 import torch
 
 LossType = Literal["grpo", "bnpo", "dr_grpo", "dapo"]
-Correction = Literal["none", "tis", "mis"]
+Correction = Literal["none", "tis", "mis", "seq_mis", "seq_tis"]
 
 
 @dataclass(frozen=True)
@@ -71,6 +77,8 @@ class LossConfig:
     tis_cap: float = 2.0
     mis_low: float = 0.5
     mis_high: float = 5.0
+    seq_low: float = float("-inf")
+    seq_high: float = 3.0
     max_completion_length: int | None = None  # required for dr_grpo
     kl_ratio_weight: bool = True  # importance-weight the KL term by pi_theta/pi_old
 
@@ -91,12 +99,22 @@ def _masked_mean(x: torch.Tensor, mask: torch.Tensor) -> float:
 
 
 def off_policy_weights(
-    old_logp: torch.Tensor, beh_logp: torch.Tensor | None, cfg: LossConfig
+    old_logp: torch.Tensor, beh_logp: torch.Tensor | None, cfg: LossConfig, mask: torch.Tensor | None = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Per-token correction weights w and a {0,1} keep-mask, both detached."""
+    """Correction weights w and a {0,1} keep-mask, both detached.
+
+    Token modes return (B, T); sequence modes return (B, 1), which broadcasts.
+    """
     if cfg.correction == "none" or beh_logp is None:
         ones = torch.ones_like(old_logp)
         return ones, ones
+    if cfg.correction in ("seq_mis", "seq_tis"):
+        diff = ((old_logp - beh_logp) * (mask if mask is not None else 1)).detach()
+        w = torch.exp(diff.sum(-1, keepdim=True))
+        if cfg.correction == "seq_tis":
+            return w.clamp(min=None if cfg.seq_low == float("-inf") else cfg.seq_low, max=cfg.seq_high), torch.ones_like(w)
+        keep = ((w >= cfg.seq_low) & (w <= cfg.seq_high)).to(w.dtype)
+        return w * keep, keep
     w = torch.exp(old_logp - beh_logp).detach()
     if cfg.correction == "tis":
         return w.clamp(max=cfg.tis_cap), torch.ones_like(w)
@@ -132,7 +150,7 @@ def pg_loss(
     clipped = torch.clamp(ratio, 1 - cfg.eps_low, 1 + cfg.eps_high)
     per_token = -torch.min(ratio * adv, clipped * adv)
 
-    w, keep = off_policy_weights(old_logp, beh_logp, cfg)
+    w, keep = off_policy_weights(old_logp, beh_logp, cfg, mask)
     per_token = per_token * w
 
     kl_val = 0.0
@@ -166,8 +184,8 @@ def pg_loss(
             clip_low_frac=_masked_mean(((r < 1 - cfg.eps_low) & (adv < 0)).to(r.dtype), mask),
             clip_high_frac=_masked_mean(((r > 1 + cfg.eps_high) & (adv > 0)).to(r.dtype), mask),
             ratio_mean=_masked_mean(r, mask),
-            is_weight_mean=_masked_mean(w, mask),
-            is_masked_frac=_masked_mean(1 - keep, mask),
+            is_weight_mean=_masked_mean(w.expand_as(mask), mask),
+            is_masked_frac=_masked_mean((1 - keep).expand_as(mask), mask),
             kl=kl_val,
         )
     return loss, stats

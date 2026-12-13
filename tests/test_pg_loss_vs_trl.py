@@ -15,8 +15,16 @@ from trl import GRPOTrainer
 from pts.train.advantages import group_advantages, zero_signal_fraction
 from pts.train.pg_loss import LossConfig, pg_loss
 
-torch.set_default_dtype(torch.float64)
 B, T, G, MAXLEN = 8, 12, 4, 12
+
+
+@pytest.fixture(autouse=True)
+def _fp64():
+    """fp64 for exact comparison, restored afterwards so other test modules are unaffected."""
+    prev = torch.get_default_dtype()
+    torch.set_default_dtype(torch.float64)
+    yield
+    torch.set_default_dtype(prev)
 
 
 class _Acc:
@@ -66,8 +74,11 @@ def _trl_loss(logp_leaf, mask, old, beh, ref, adv, *, loss_type, eps_low, eps_hi
     }
     if use_is:
         # what TRL's _generate_and_score_completions computes for token_* modes
-        w = torch.exp(old - beh)
-        if is_mode == "token_truncate":
+        if is_mode.startswith("sequence"):
+            w = torch.exp(((old - beh) * mask).sum(-1, keepdim=True))
+        else:
+            w = torch.exp(old - beh)
+        if is_mode.endswith("truncate"):
             w = torch.clamp(w, min=cap_lo, max=cap_hi)
         else:
             w = w.masked_fill((w < cap_lo) | (w > cap_hi), 0.0)
@@ -87,6 +98,8 @@ CASES = [
     ("grpo", 0.2, 0.2, 0.0, "tis", "token_truncate"),
     ("dapo", 0.2, 0.28, 0.0, "mis", "token_mask"),
     ("bnpo", 0.2, 0.2, 0.04, "mis", "token_mask"),
+    ("grpo", 0.2, 0.2, 0.0, "seq_mis", "sequence_mask"),
+    ("dapo", 0.2, 0.28, 0.04, "seq_tis", "sequence_truncate"),
 ]
 
 
@@ -94,7 +107,7 @@ CASES = [
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_loss_and_grad_match_trl(loss_type, eps_low, eps_high, beta, corr, is_mode, seed):
     base, mask, old, beh, ref, adv = _inputs(seed)
-    cap_lo, cap_hi = (None, 2.0) if corr == "tis" else (0.5, 5.0)
+    cap_lo, cap_hi = {"tis": (None, 2.0), "seq_mis": (float("-inf"), 3.0), "seq_tis": (None, 3.0)}.get(corr, (0.5, 5.0))
 
     ours_leaf = base.clone().requires_grad_(True)
     cfg = LossConfig(loss_type=loss_type, eps_low=eps_low, eps_high=eps_high, beta=beta, correction=corr,

@@ -14,11 +14,32 @@ transformers 5.17.0, PEFT 0.21.2. The `pts` package is put on `PYTHONPATH` in jo
 instead of being pip-installed, so the GRPO study's environment stays byte-identical.
 Revisit if a needed vLLM API exists only in a newer release (PLAN.md §10.1).
 
-## D3. Model weights are downloaded on the laptop and rsynced to PACE
-Large downloads on the PACE login node were killed partway in the GRPO study. Weights live
-in `~/ps-simpliearn-0/.hf_cache/hub`; jobs run with `HF_HUB_OFFLINE=1`.
+## D3. Model weights are fetched on the PACE login node with resumable curl
+Large downloads on the login node were killed partway in the GRPO study, and rsync from
+the laptop over VPN ran under 1 MB/s. `scripts/fetch_model_pace.sh` retries `curl -C -`
+until each file is complete (in practice it finished in seconds) and writes to
+`~/ps-simpliearn-0/models/<name>/` with a FETCH_OK marker. Checksum of the 1B weights
+matches the Hub's blob hash. Jobs run with `HF_HUB_OFFLINE=1`.
 
 ## D4. Core algorithm files are short and tested
 The advantages, loss and controller files are kept
 short and commented, and each is pinned by an oracle test (e.g. loss equals TRL's on
 fixed inputs).
+
+## D5. vLLM stays at 0.30.0
+Its server already exposes NCCL weight transfer (packed and unpacked), pause with
+mode=keep, runtime LoRA loading, and processed log-probs. Everything Extension 1 needs.
+
+## D6. Trainer precision: fp32 master weights, bf16 autocast
+Same as TRL's default, so A0 and A1 differ only in the loop. vLLM serves bf16; the sync
+casts. The mismatch this creates is measured every step (`sampler_kl_est`).
+
+## D7. Synchronous disaggregated baseline = the async system with k = 0
+Admission control admits group i only while i < (v + k + 1) * B. With k = 0, generation
+of step s+1 cannot start before the servers hold the weights from step s, so phases
+alternate exactly as in a synchronous system. Using one code path for A2 and the async
+arms makes the comparison fair by construction (tests/test_async_controller.py).
+
+## D8. GPU types
+Debug and smoke runs: L40S. Each benchmark comparison runs all its arms on one GPU type,
+recorded in run.json; the type is whichever of H100/H200 the queue gives first.

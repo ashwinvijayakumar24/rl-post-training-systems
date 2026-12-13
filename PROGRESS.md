@@ -11,3 +11,44 @@ reported in the README or write-up may come from anywhere else.
   `grpo-rollout-profiling`: `pts/obs/{timing,trace,gpumon}.py` and the TRL reference arm
   (`baselines/trl_reference/instrumented.py`). Their unit tests pass on CPU
   (79 passed; real-model tests skipped until weights are local).
+- 2026-12-12: LoRA-vs-PEFT oracle passes on the real Llama 3.2 1B and 3B weights (fp32,
+  CPU, logits within 1e-5): `results/m0_lora_oracle/pytest_local.txt`. Real-config
+  parameter counts: 1B = 1,235,814,400; 3B = 3,212,749,824. LoRA r=16 on all linear
+  layers: 11.27M params / 22.5 MB bf16 (1B, 110x smaller than the model) and 24.3M /
+  48.6 MB (3B, 132x): `results/m0_lora_oracle/adapter_sizes.json`.
+- 2026-12-12: MATH frozen: 7,496 train problems (4 dropped for having no boxed answer,
+  0 overlapping MATH-500) and MATH-500 for evaluation; every gold answer parses with
+  math-verify: `data/math/manifest.json`.
+
+## M1: GRPO loss and the synchronous loop
+
+- 2026-12-12: `pg_loss` matches TRL 1.14.2's `_compute_loss` on fixed inputs: loss and
+  gradient agree to 1e-10 in fp64 across 12 configurations x 3 seeds (grpo, bnpo,
+  dr_grpo, dapo; clip-higher; KL with ratio weighting; token- and sequence-level
+  truncated and masked importance weights): `tests/test_pg_loss_vs_trl.py`.
+- 2026-12-12: micro-batched accumulation gives the same update as one full batch
+  (`tests/test_grpo_step.py`); chunked output-layer log-probs match the unchunked
+  reference in value and gradient. Chunking was needed: the first A1 smoke run ran out
+  of memory on a 48 GB L40S because fp32 logits over Llama's 128K vocabulary are 4.2 GB
+  per 8K tokens (job 17081535).
+
+## M2: weight sync
+
+- 2026-12-12: vLLM 0.30 already has the native weight-transfer API the plan was unsure
+  about (PLAN.md §10.1): `vllm serve --weight-transfer-config '{"backend":"nccl"}'`
+  with /start_weight_update, /update_weights, /finish_weight_update, /pause?mode=keep,
+  and a packed (bucketed) broadcast with a configurable buffer size. No upgrade needed.
+- 2026-12-12 (debug, 2x L40S, 2 reps, not a headline number): unpacked full-weight push
+  of Llama 1B = 0.118 s. After a push, the server's behavior log-probs and the trainer's
+  agree (mean gap 0.021, bf16 numerics) and unpacked and packed pushes give identical
+  gaps, so both deliver the same weights (job 17081520).
+
+## Infrastructure notes
+
+- PACE queues were deep on 2026-12-12 (182 pending jobs on H100, 365 on H200). Debug
+  and smoke jobs run on L40S (48 GB, bf16-capable) under `embers`; L40S allows at most 4
+  CPUs per GPU. `embers` ignores `--partition` unless the GPU type is given in
+  `--gres` (a job landed on a V100 otherwise).
+- Model weights are fetched on the login node with resumable curl
+  (`scripts/fetch_model_pace.sh`) in seconds; the laptop-to-PACE rsync over VPN ran at
+  under 1 MB/s.

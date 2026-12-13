@@ -42,7 +42,12 @@ class HTTPEngine:
                 raise RuntimeError(f"POST {path} -> {r.status}: {body[:500]}")
             import json as _j
 
-            return _j.loads(body) if body else {}
+            if not body:
+                return {}
+            try:
+                return _j.loads(body)
+            except ValueError:  # some endpoints (e.g. /v1/load_lora_adapter) answer in plain text
+                return {"text": body}
 
     async def close(self) -> None:
         if self._session is not None:

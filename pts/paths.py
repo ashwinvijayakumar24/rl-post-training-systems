@@ -35,9 +35,14 @@ def model_dir(model_id: str) -> Path | None:
     Reads the cache layout directly (refs/main -> snapshots/<commit>) instead of calling
     `snapshot_download(local_files_only=True)`, because recent huggingface_hub versions
     reject snapshots fetched with `allow_patterns` (no README or LICENSE) as incomplete.
+    Also checks ``~/ps-simpliearn-0/models/<name>`` (written by
+    scripts/fetch_model_pace.sh, which drops a FETCH_OK marker when complete).
     A directory counts as usable only if it has config.json and at least one
     .safetensors file.
     """
+    plain = Path.home() / "ps-simpliearn-0" / "models" / model_id.split("/")[-1]
+    if (plain / "config.json").exists() and (plain / "FETCH_OK").exists():
+        return plain  # downloaded by scripts/fetch_model_pace.sh
     name = "models--" + model_id.replace("/", "--")
     for hub in _hub_dirs():
         ref = hub / name / "refs" / "main"

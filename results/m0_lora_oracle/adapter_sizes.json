@@ -1,0 +1,16 @@
+{
+ "meta-llama/Llama-3.2-1B-Instruct": {
+  "full_params": 1235814400,
+  "lora_r16_all_linear_params": 11272192,
+  "lora_bf16_MB": 22.544384,
+  "full_bf16_GB": 2.4716288,
+  "ratio": 109.63390261627907
+ },
+ "meta-llama/Llama-3.2-3B-Instruct": {
+  "full_params": 3212749824,
+  "lora_r16_all_linear_params": 24313856,
+  "lora_bf16_MB": 48.627712,
+  "full_bf16_GB": 6.425499648,
+  "ratio": 132.13658187331535
+ }
+}

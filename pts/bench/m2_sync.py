@@ -173,6 +173,29 @@ async def run(args) -> None:
         finally:
             stop_server(proc)
         (out / "sync.json").write_text(json.dumps(results, indent=1) + "\n")
+    # Ground truth for the correctness check: a fresh server loaded from disk with the same
+    # perturbed weights (bf16). If pushes are correct, its gap equals gap_after_push; any
+    # residual gap is numerics (bf16 weights, different kernels), not a broken sync.
+    fresh = Path("/dev/shm") / f"pts_perturbed_{int(time.time())}"
+    try:
+        sd = {k: v.detach().to(torch.bfloat16) for k, v in model.state_dict().items()}
+        model.save_pretrained(fresh, state_dict=sd, safe_serialization=True)
+        tok.save_pretrained(fresh)
+        del sd
+        port = free_port()
+        proc = start_server(str(fresh), gpu=1, port=port, log_path=out / "server_fresh.log",
+                            gpu_memory_utilization=0.5)
+        try:
+            wait_ready(port, proc)
+            engine = HTTPEngine(port, tok)
+            results["fresh_server_gap"] = await logprob_gap(engine, model)
+            print("fresh server from perturbed weights: gap", results["fresh_server_gap"], flush=True)
+            await engine.close()
+        finally:
+            stop_server(proc)
+    finally:
+        shutil.rmtree(fresh, ignore_errors=True)
+    (out / "sync.json").write_text(json.dumps(results, indent=1) + "\n")
     del model
     torch.cuda.empty_cache()
 

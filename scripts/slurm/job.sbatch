@@ -31,6 +31,8 @@ export TOKENIZERS_PARALLELISM=false
 export PYTHONUNBUFFERED=1
 export VLLM_CACHE_ROOT=$STORE/.vllm_cache
 export TRITON_CACHE_DIR=$STORE/.triton_cache
+# fewer fragmentation OOMs (A1 seed 2 died with 2.6 GB reserved but unallocated)
+export PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
 module load cuda/12.9.1
 export PATH="$(dirname "$PY"):$PATH"
 

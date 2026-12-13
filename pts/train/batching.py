@@ -68,7 +68,7 @@ def _build(trajs: list[Trajectory], advantages: torch.Tensor, idx: list[int], pa
 
 
 def token_logps(model, input_ids: torch.Tensor, attention_mask: torch.Tensor, temperature: float = 1.0,
-                chunk_tokens: int = 4096) -> torch.Tensor:
+                chunk_tokens: int = 1024) -> torch.Tensor:
     """(B, L-1) fp32 log-prob of each next token under ``model``.
 
     Logits are divided by the sampling temperature first, so the trainer scores tokens

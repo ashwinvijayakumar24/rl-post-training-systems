@@ -89,6 +89,20 @@ reported in the README or write-up may come from anywhere else.
   sync method is not the bottleneck at this scale; LoRA's advantage is size (22-49 MB
   vs 2.5-6.4 GB), not time, until the link is slow.
 
+## M3: async trainer smoke tests
+
+**Full-weight async, k=1, passed (2026-12-13, job 17103046, 2x H200, Llama 3.2 1B).** Four
+steps, weight push after each, checkpoint, evaluation, clean exit in about 2 minutes. The
+first attempt hung after step 3; with fail-fast error reporting and the tied-head fix,
+this run finished without error.
+- Sampler-trainer mismatch after every push: `sampler_kl_est` 0.0001 or below (0.0007 at
+  step 4), so the server samples from the weights the trainer holds.
+- Staleness was exactly 1 after the first step (histogram 8 groups at 0, 24 at 1), as the
+  admission rule `i < (v+k+1)*B` predicts for k=1; no groups dropped.
+- Full-weight NCCL push of 1B with the tied head: 0.07 s per step.
+- Trainer idle 19% of training time (tiny batch; not a performance number).
+- Source: `results/smoke/async_k1_full_h200/`.
+
 ## Infrastructure notes
 
 - PACE queues were deep on 2026-12-12 (182 pending jobs on H100, 365 on H200). Debug

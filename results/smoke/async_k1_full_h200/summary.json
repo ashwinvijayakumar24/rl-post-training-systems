@@ -1,0 +1,53 @@
+{
+ "setup_s": 69.20662237377837,
+ "train_s": 8.773891822900623,
+ "steps": 4,
+ "busy": {
+  "wait": 1.6392362187616527,
+  "train": 4.225089652929455,
+  "sync": 0.33356893388554454
+ },
+ "trainer_idle_frac": 0.1868311105239589,
+ "queue": {
+  "depth": 16,
+  "max_depth_seen": 16,
+  "put_total": 48,
+  "consumed_total": 32,
+  "dropped_stale": 0,
+  "put_wait_s": 0.0001349709928035736,
+  "get_wait_s": 1.6260512014850974,
+  "staleness_hist": {
+   "0": 8,
+   "1": 24
+  }
+ },
+ "controller": {
+  "admitted": 48,
+  "completed": 48,
+  "admission_blocked_s": 7.348563128616661,
+  "inflight_peak": 16,
+  "per_engine_completed": {
+   "0": 48
+  }
+ },
+ "resumes": 0,
+ "lost_s": 0,
+ "lost_steps": 0,
+ "downtime_s": 0,
+ "evals": {
+  "base": {
+   "strict": 0.1875,
+   "lenient": 0.375,
+   "format": 0.375,
+   "n": 16,
+   "seconds": 1.1771126347593963
+  },
+  "step4": {
+   "strict": 0.125,
+   "lenient": 0.3125,
+   "format": 0.375,
+   "n": 16,
+   "seconds": 0.9002114138565958
+  }
+ }
+}

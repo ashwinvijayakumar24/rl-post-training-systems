@@ -23,10 +23,11 @@ core dumps             RLIMIT_CORE = 0                              same
 clean environment      only PATH/LANG/HOME/TMPDIR + dead proxies    same
 network                ``unshare --user --net`` if unprivileged     ``sandbox-exec``
                        user namespaces are allowed, else NONE       deny network*
-writes outside workdir NOT prevented (needs namespaces/Landlock)    ``sandbox-exec``
-                                                                    deny file-write*
-reads of $HOME, repo   NOT prevented                                ``sandbox-exec``
-                                                                    deny file-read-data
+writes outside workdir user + mount namespace: /storage, /home,     ``sandbox-exec``
+                       /tmp, /var/tmp, /dev/shm hidden under empty  deny file-write*
+                       tmpfs; only workdir bound back writable
+reads of $HOME, repo   same namespace: hidden; only the Python      ``sandbox-exec``
+                       install is bound back, read-only             deny file-read-data
 =====================  ===========================================  =================
 
 Known gaps, stated plainly so nobody over-trusts this:
@@ -40,10 +41,12 @@ Known gaps, stated plainly so nobody over-trusts this:
 - Without ``sandbox-exec`` or a network namespace, network is blocked only for code
   that honours the proxy variables (urllib, requests). Raw sockets still work, so the
   capability ``no_network`` is absent and callers must treat network as open.
-- No filesystem isolation on Linux: the code can read and write anything the user can.
-  The grading harness is designed so this cannot fake a pass (hidden tests never touch
-  the disk), but it can still damage files. Run training as a dedicated user, or inside
-  Apptainer, when that matters.
+- Linux filesystem isolation needs unprivileged user namespaces (PACE allows them; the
+  probe checks). It hides the usual user-data trees, not every path: system directories
+  stay visible read-only (they are owned by real root, which the namespace cannot write
+  as), and a site with user data somewhere else must add it to ``_LINUX_FS_SCRIPT``.
+  Without namespaces there is no filesystem isolation; the grading harness still cannot
+  be faked (hidden tests never touch the disk), but files could be damaged.
 """
 from __future__ import annotations
 
@@ -105,6 +108,17 @@ def probe_capabilities() -> frozenset[str]:
     elif sys.platform.startswith("linux") and shutil.which("unshare"):
         if _run_probe(_unshare_prefix() + ["true"]):
             caps.add("no_network")
+            # filesystem isolation: the probe must run Python through the wrapper AND
+            # fail to see the user's home
+            wd = tempfile.mkdtemp(prefix="pts-probe-")
+            try:
+                home = os.path.realpath(os.path.expanduser("~"))
+                check = (f"import os,sys; sys.exit(0 if not os.listdir({home!r}) "
+                         f"and os.access({wd!r}, os.W_OK) else 1)")
+                if _run_probe(_linux_fs_prefix(wd) + [os.path.realpath(sys.executable), "-c", check]):
+                    caps |= {"fs_write_isolation", "home_read_isolation"}
+            finally:
+                shutil.rmtree(wd, ignore_errors=True)
     return frozenset(caps)
 
 
@@ -134,6 +148,51 @@ def _unshare_prefix() -> list[str]:
     # A new user namespace lets an unprivileged user create a network namespace,
     # which starts with only a down loopback interface: no route anywhere.
     return ["unshare", "--user", "--map-root-user", "--net", "--"]
+
+
+# Linux filesystem isolation, run as root of a fresh user + mount namespace (unprivileged).
+# $1 = workdir (stays writable); $2 = number of read-only paths; then those paths; then the
+# command. Hidden trees are covered by empty tmpfs mounts, so user files can be neither
+# read nor written; the workdir and the Python install are bind-mounted back first from a
+# staging tmpfs. Everything is discarded when the namespace exits.
+_LINUX_FS_SCRIPT = r"""
+set -e
+W=$1; N=$2; shift 2
+S=/mnt
+[ -d "$S" ] || S=/media
+mount -t tmpfs -o size=1m,mode=755 pts-stage "$S"
+mkdir "$S/w"; mount --bind "$W" "$S/w"
+i=0; RO=""
+while [ "$i" -lt "$N" ]; do
+  p=$1; shift; i=$((i+1))
+  [ -d "$p" ] || continue
+  mkdir "$S/r$i"; mount --bind "$p" "$S/r$i"; mount -o remount,bind,ro "$S/r$i"
+  RO="$RO $i:$p"
+done
+for d in /storage /home /tmp /var/tmp /dev/shm /scratch /nethome /hdd; do
+  [ -d "$d" ] && mount -t tmpfs -o size=64m,mode=1777 pts-hide "$d" || true
+done
+mkdir -p "$W"; mount --bind "$S/w" "$W"
+for e in $RO; do
+  i=${e%%:*}; p=${e#*:}
+  mkdir -p "$p"; mount --bind "$S/r$i" "$p"; mount -o remount,bind,ro "$p"
+done
+cd "$W"
+exec "$@"
+"""
+
+
+def _python_dirs() -> list[str]:
+    dirs = {os.path.realpath(p) for p in (sys.prefix, sys.base_prefix, sys.exec_prefix)}
+    dirs.add(os.path.dirname(os.path.realpath(sys.executable)))
+    # keep only the outermost of nested paths
+    return sorted(d for d in dirs if not any(d != o and d.startswith(o + os.sep) for o in dirs))
+
+
+def _linux_fs_prefix(workdir: str) -> list[str]:
+    ro = _python_dirs()
+    return ["unshare", "--user", "--map-root-user", "--net", "--mount", "--",
+            "/bin/sh", "-c", _LINUX_FS_SCRIPT, "pts-sandbox", workdir, str(len(ro)), *ro]
 
 
 def _seatbelt_profile(workdir: str) -> str:
@@ -315,6 +374,11 @@ class LocalSandbox:
             return cmd
         if sys.platform == "darwin":
             return ["/usr/bin/sandbox-exec", "-p", _seatbelt_profile(workdir), *cmd]
+        if "fs_write_isolation" in caps:
+            # inside the namespace only the real path of the interpreter exists
+            if cmd and cmd[0] == sys.executable:
+                cmd = [os.path.realpath(sys.executable), *cmd[1:]]
+            return _linux_fs_prefix(workdir) + cmd
         return _unshare_prefix() + cmd
 
     async def run(self, files: dict[str, str], cmd: list[str], limits: ExecLimits,

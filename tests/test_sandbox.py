@@ -129,6 +129,20 @@ async def test_writes_outside_workdir_blocked(sb, tmp_path):
     assert r.exit_code != 0 and not target.exists()
 
 
+async def test_reads_of_repo_blocked(sb):
+    # the repo may hold a .env with API keys
+    needs(sb, "home_read_isolation", "no unprivileged filesystem isolation without namespaces")
+    repo_file = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "pyproject.toml"))
+    r = await sb.run({}, [PY, "-c", f"print(open({repo_file!r}).read()[:20])"], lim())
+    assert r.exit_code != 0 and "[project]" not in r.stdout
+
+
+async def test_grading_works_under_isolation(sb):
+    # the harness and runner still find the interpreter and stdlib inside the sandbox
+    g = await grade(sb, CORRECT, HIDDEN, per_test_s=PER_TEST_S)
+    assert g.passed, g.reason
+
+
 # ---------------------------------------------------------------- grading basics
 
 async def test_correct_solution_passes(sb):

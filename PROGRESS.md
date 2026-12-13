@@ -152,3 +152,17 @@ reported in the README or write-up may come from anywhere else.
   programs: 35 / 54 / 56 / 57 executions/s at 16 / 64 / 128 / 256 concurrent, reference
   pass rate 100% at every level (77% at 10 slots on the laptop before the per-slot
   process-cap fix). `results/m5_sandbox/`.
+- 2026-12-13: hanging programs dominate sandbox cost. With 5% of programs looping forever
+  (4 s per-test timeout), throughput at 256 concurrent fell from 57 to 9.9 executions/s
+  and p99 latency rose to 35.8 s: each hanging program held a slot for every test's
+  timeout (~32 s). Fail-fast grading (`grade(..., stop_on="fail")`, used for the
+  hidden-test reward, which only needs the all-pass verdict) raised it to 32.8
+  executions/s (3.3x) and cut p99 to 9.6 s (3.7x), with the reference pass rate still
+  100%. Skipped tests are reported failed, so a stopped run can never pass.
+
+  | concurrent | no hangs | 5% hang, full grading | 5% hang, fail-fast |
+  |---|---|---|---|
+  | 16 | 34.6/s | 1.9/s | 11.7/s |
+  | 64 | 54.4/s | 4.0/s | 21.2/s |
+  | 128 | 55.6/s | 6.7/s | 26.9/s |
+  | 256 | 57.3/s | 9.9/s | 32.8/s |

@@ -150,11 +150,25 @@ def main():
     req = json.loads(sys.stdin.read())
     nonce = req["nonce"]
     tests = req["tests"]
+    # stop_on: None runs every test; "timeout" stops after the first test that times out;
+    # "fail" stops after the first failure of any kind. The remaining tests are reported
+    # as failed ("skipped"), so a stopped run can never pass. A hanging program otherwise
+    # holds its sandbox slot for (tests x per-test timeout), which cut throughput 6x in
+    # the M5 benchmark with 5% hanging programs.
+    stop_on = req.get("stop_on")
     all_passed = bool(tests)
+    stopped_at = None
     for i, t in enumerate(tests):
-        payload, err = run_one(req["code"], t["call"], float(req["timeout_per_test"]), req["runner_src"])
-        rec = judge(payload, err, t["expected"])
-        rec["index"] = i
+        if stopped_at is not None:
+            rec = {"passed": False, "got": None, "audit": [], "index": i,
+                   "error": f"skipped: grading stopped after test {stopped_at}"}
+        else:
+            payload, err = run_one(req["code"], t["call"], float(req["timeout_per_test"]), req["runner_src"])
+            rec = judge(payload, err, t["expected"])
+            rec["index"] = i
+            if not rec["passed"] and (stop_on == "fail" or
+                                      (stop_on == "timeout" and str(err).startswith("timed out"))):
+                stopped_at = i
         all_passed = all_passed and rec["passed"]
         sys.stdout.write(f"PTS-RESULT {nonce} {json.dumps(rec)}\n")
         sys.stdout.flush()

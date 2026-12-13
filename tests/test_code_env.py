@@ -153,3 +153,46 @@ def test_build_trajectory_requires_model_logprobs():
         build_trajectory("g", [1], [Segment([5, 6], True, [-0.1])], reward=0.0)
     with pytest.raises(ValueError):
         build_trajectory("g", [1], [Segment([5], True)], reward=0.0)
+
+
+# ---- fail-fast grading (stop_on) -------------------------------------------------
+
+def test_stop_on_fail_skips_rest_and_never_passes():
+    import asyncio
+
+    from pts.sandbox.grading import TestCase, grade
+    from pts.sandbox.local import LocalSandbox
+
+    sbx = LocalSandbox(max_concurrency=2)
+    tests = [TestCase("f(1)", "2"), TestCase("f(2)", "3"), TestCase("f(3)", "4")]
+    wrong = "def f(x):\n    return x\n"
+    right = "def f(x):\n    return x + 1\n"
+
+    async def go():
+        return (await grade(sbx, wrong, tests, stop_on="fail"),
+                await grade(sbx, right, tests, stop_on="fail"),
+                await grade(sbx, wrong, tests))
+
+    g_wrong, g_right, g_full = asyncio.run(go())
+    assert not g_wrong.passed and g_wrong.n_passed == 0
+    assert all("skipped" in (r.error or "") for r in g_wrong.results[1:])
+    assert g_right.passed and g_right.n_passed == 3  # no effect on correct code
+    assert not g_full.passed and all("skipped" not in (r.error or "") for r in g_full.results)
+
+
+def test_stop_on_timeout_bounds_a_hanging_program():
+    import asyncio
+    import time
+
+    from pts.sandbox.grading import TestCase, grade
+    from pts.sandbox.local import LocalSandbox
+
+    sbx = LocalSandbox(max_concurrency=2)
+    tests = [TestCase(f"f({i})", "0") for i in range(4)]
+    hang = "def f(x):\n    while True:\n        pass\n"
+    t0 = time.monotonic()
+    g = asyncio.run(grade(sbx, hang, tests, per_test_s=1.0, stop_on="timeout"))
+    dt = time.monotonic() - t0
+    assert not g.passed and g.results[0].error.startswith("timed out")
+    assert all("skipped" in (r.error or "") for r in g.results[1:])
+    assert dt < 3.0, dt  # one timeout, not four

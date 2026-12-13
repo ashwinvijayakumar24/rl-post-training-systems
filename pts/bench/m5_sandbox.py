@@ -87,14 +87,14 @@ def pct(xs: list[float], q: float) -> float:
 
 
 async def run_level(sandbox: LocalSandbox, work: list[tuple[str, CodeProblem, str]], concurrency: int,
-                    per_test_s: float) -> dict:
+                    per_test_s: float, stop_on: str | None = None) -> dict:
     it = iter(work)
     recs: list[dict] = []
 
     async def client():
         for kind, p, code in it:  # a shared iterator: each item is taken by one client
             t0 = time.perf_counter()
-            g = await grade(sandbox, code, p.hidden_tests, per_test_s=per_test_s)
+            g = await grade(sandbox, code, p.hidden_tests, per_test_s=per_test_s, stop_on=stop_on)
             lat = time.perf_counter() - t0
             timed_out = g.exec.timed_out or any((r.error or "").startswith("timed out") for r in g.results)
             err = next((r.error for r in g.results if not r.passed and r.error), None)
@@ -140,7 +140,7 @@ async def main_async(args) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     meta = {"host": platform.node(), "platform": platform.platform(), "cpu_count": os.cpu_count(),
             "slots": sandbox.max_concurrency, "capabilities": sorted(sandbox.capabilities),
-            "per_test_s": args.per_test_s, "timeout_frac": args.timeout_frac, "problems": len(problems),
+            "per_test_s": args.per_test_s, "timeout_frac": args.timeout_frac, "stop_on": args.stop_on, "problems": len(problems),
             "seed": args.seed}
     print(json.dumps(meta))
     # warm-up: first calls pay probe and import costs that a long run amortizes
@@ -150,7 +150,7 @@ async def main_async(args) -> dict:
     for c in args.levels:
         n = args.execs or max(2 * c, 64)
         work = build_workload(problems, n, args.timeout_frac, rng)
-        res = await run_level(sandbox, work, c, args.per_test_s)
+        res = await run_level(sandbox, work, c, args.per_test_s, args.stop_on)
         levels.append(res)
         print(json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in res.items()
                           if k != "ref_failures"}), flush=True)
@@ -168,6 +168,8 @@ def main() -> None:
     p.add_argument("--per-test-s", type=float, default=DEFAULT_PER_TEST_S)
     p.add_argument("--problems", type=int, default=500, help="distinct train problems to sample from")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--stop-on", choices=["timeout", "fail"], default=None,
+                   help="end grading early (the trainer's hidden-test reward uses 'fail')")
     p.add_argument("--out", required=True)
     asyncio.run(main_async(p.parse_args()))
 

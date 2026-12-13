@@ -184,7 +184,10 @@ class CodeEpisode:
         else:
             self.tool_calls += 1
             t0 = asyncio.get_running_loop().time()
-            g = await grade(self.sandbox, self.code, self.problem.public_tests, per_test_s=self.per_test_s)
+            # feedback the model reads: report every ordinary failure, but stop after a
+            # timeout (the rest would very likely time out too, holding the slot)
+            g = await grade(self.sandbox, self.code, self.problem.public_tests, per_test_s=self.per_test_s,
+                            stop_on="timeout")
             self.tool_wait_s += asyncio.get_running_loop().time() - t0
             obs = format_feedback(self.problem.public_tests, g)
 
@@ -198,8 +201,11 @@ class CodeEpisode:
         hidden = public = None
         if self.submitted and self.code is not None:
             hidden, public = await asyncio.gather(
-                grade(self.sandbox, self.code, self.problem.hidden_tests, per_test_s=self.per_test_s),
-                grade(self.sandbox, self.code, self.problem.public_tests, per_test_s=self.per_test_s),
+                # only the all-pass verdicts matter here: stop at the first failure
+                grade(self.sandbox, self.code, self.problem.hidden_tests, per_test_s=self.per_test_s,
+                      stop_on="fail"),
+                grade(self.sandbox, self.code, self.problem.public_tests, per_test_s=self.per_test_s,
+                      stop_on="fail"),
             )
         hidden_passed = bool(hidden and hidden.passed)
         return EpisodeResult(
@@ -232,7 +238,7 @@ async def run_episode(problem: CodeProblem, sandbox: Sandbox,
 
 async def hidden_reward(final_code: str, problem: CodeProblem, sandbox: Sandbox,
                         per_test_s: float = DEFAULT_PER_TEST_S) -> float:
-    g = await grade(sandbox, final_code, problem.hidden_tests, per_test_s=per_test_s)
+    g = await grade(sandbox, final_code, problem.hidden_tests, per_test_s=per_test_s, stop_on="fail")
     return 1.0 if g.passed else 0.0
 
 

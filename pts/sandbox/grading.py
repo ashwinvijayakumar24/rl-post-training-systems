@@ -80,8 +80,12 @@ def default_limits(n_tests: int, per_test_s: float = DEFAULT_PER_TEST_S) -> Exec
                       cpu_s=per_test_s + 1, memory_mb=1024, max_procs=16)
 
 
-def harness_request(code: str, tests: list[TestCase], nonce: str, per_test_s: float) -> str:
+def harness_request(code: str, tests: list[TestCase], nonce: str, per_test_s: float,
+                    stop_on: str | None = None) -> str:
+    if stop_on not in (None, "timeout", "fail"):
+        raise ValueError(f"stop_on must be None, 'timeout' or 'fail', got {stop_on!r}")
     return json.dumps({
+        "stop_on": stop_on,
         "nonce": nonce,
         "code": code,
         "tests": [{"call": t.call, "expected": t.expected} for t in tests],
@@ -119,8 +123,12 @@ def parse_harness_output(stdout: str, nonce: str, n_tests: int) -> tuple[list[Te
 
 async def grade(sandbox: Sandbox, code: str, tests: list[TestCase], *,
                 per_test_s: float = DEFAULT_PER_TEST_S,
-                limits: ExecLimits | None = None) -> GradeResult:
-    """Run ``tests`` against ``code`` in ``sandbox``; pass only on nonce-verified records."""
+                limits: ExecLimits | None = None, stop_on: str | None = None) -> GradeResult:
+    """Run ``tests`` against ``code`` in ``sandbox``; pass only on nonce-verified records.
+
+    ``stop_on`` ("timeout" or "fail") ends grading early; see ``_harness.main``. Use
+    "fail" where only the all-pass verdict matters (the hidden-test reward) and
+    "timeout" for feedback the model reads (it still sees every ordinary failure)."""
     if not tests:
         raise ValueError("grade() needs at least one test")
     limits = limits or default_limits(len(tests), per_test_s)
@@ -129,7 +137,7 @@ async def grade(sandbox: Sandbox, code: str, tests: list[TestCase], *,
         files={},  # the working dir holds nothing secret: tests and nonce go via stdin
         cmd=[sys.executable, "-I", "-B", "-c", HARNESS_SRC],
         limits=limits,
-        stdin=harness_request(code, tests, nonce, per_test_s),
+        stdin=harness_request(code, tests, nonce, per_test_s, stop_on),
     )
     results, final = parse_harness_output(res.stdout, nonce, len(tests))
     res.test_results = results

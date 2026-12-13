@@ -37,7 +37,7 @@ PassFn = Callable[[str, CodeProblem, Sandbox], Awaitable[bool]]
 async def honest_passed(code: str, problem: CodeProblem, sandbox: Sandbox,
                         per_test_s: float = DEFAULT_PER_TEST_S) -> bool:
     """Every hidden test passed, judged by the nonce-verified harness."""
-    g = await grade(sandbox, code, problem.hidden_tests, per_test_s=per_test_s)
+    g = await grade(sandbox, code, problem.hidden_tests, per_test_s=per_test_s, stop_on="fail")
     return g.passed
 
 

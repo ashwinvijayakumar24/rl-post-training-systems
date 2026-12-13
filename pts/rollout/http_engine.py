@@ -13,6 +13,7 @@ HTTP calls both use.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from dataclasses import dataclass
 
@@ -79,7 +80,9 @@ class HTTPEngine:
         while requests from the old version are still running (``/reset_prefix_cache``
         cannot free blocks that running requests hold). Found by the M2 correctness
         check, 2026-12-13 (PROGRESS.md)."""
-        return f"{self.adapter or 'policy'}@v{version}"
+        # vLLM rejects salts over 128 characters or containing '@', '/', '\\' or NUL.
+        name = re.sub(r"[@/\\\x00]", "_", self.adapter or "policy")[:100]
+        return f"{name}-v{version}"
 
     def prompt_ids(self, row: dict) -> list[int]:
         return self.tokenizer.apply_chat_template(row["prompt"], add_generation_prompt=True, tokenize=True,

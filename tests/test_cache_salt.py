@@ -35,11 +35,21 @@ def test_salt_changes_with_version_and_adapter():
     e.adapter = "v3"
     asyncio.run(e.generate_from_ids([1, 2], max_tokens=4))
     salts = [p["cache_salt"] for p in sent]
-    assert salts == ["policy@v0", "policy@v3", "policy@v3", "policy@v3", "v3@v3"]
+    assert salts == ["policy-v0", "policy-v3", "policy-v3", "policy-v3", "v3-v3"]
 
 
 def test_trajectory_version_matches_salt_version():
     e, sent = _engine()
     e.version = 5
     (t,) = asyncio.run(e.generate_group(ROW, n=1, max_tokens=4))
-    assert t.policy_version == 5 and sent[0]["cache_salt"].endswith("@v5")
+    assert t.policy_version == 5 and sent[0]["cache_salt"].endswith("-v5")
+
+
+def test_salt_meets_vllm_rules():
+    """vLLM: at most 128 characters, no '@', '/', '\\' or NUL (BadRequest otherwise)."""
+    e, _ = _engine()
+    for adapter in (None, "v12", "org/name@x\\y\x00" + "a" * 300):
+        e.adapter = adapter
+        salt = e.cache_salt(10**9)
+        assert len(salt) <= 128
+        assert not any(c in salt for c in "@/\\\x00")

@@ -67,16 +67,45 @@ def _build(trajs: list[Trajectory], advantages: torch.Tensor, idx: list[int], pa
     return MicroBatch(ids, attn, lmask, beh * lmask, advantages[idx].float(), list(idx))
 
 
-def token_logps(model, input_ids: torch.Tensor, attention_mask: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:
+def token_logps(model, input_ids: torch.Tensor, attention_mask: torch.Tensor, temperature: float = 1.0,
+                chunk_tokens: int = 4096) -> torch.Tensor:
     """(B, L-1) fp32 log-prob of each next token under ``model``.
 
     Logits are divided by the sampling temperature first, so the trainer scores tokens
     under the same distribution the sampler drew them from (vLLM's processed logprobs).
-    Computed as logit[target] - logsumexp(logits) in fp32, which avoids materializing a
-    full log_softmax tensor a second time.
+
+    Memory. Llama 3.2's vocabulary has 128,256 entries, so fp32 logits for 8,192 tokens
+    are 4.2 GB, and autograd would keep that plus its gradient alive. Instead we run the
+    transformer body once, then apply the output layer to ``chunk_tokens`` positions at a
+    time inside ``torch.utils.checkpoint``: each chunk's logits exist only while that
+    chunk is computed (forward) or recomputed (backward). Result and gradient are
+    identical to the unchunked version (tested in tests/test_grpo_step.py).
     """
-    logits = model(input_ids=input_ids, attention_mask=attention_mask).logits[:, :-1]
-    logits = logits.float()
+    from torch.utils.checkpoint import checkpoint
+
+    body = model.get_decoder() if hasattr(model, "get_decoder") else model.model
+    hidden = body(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, :-1]
+    head = model.get_output_embeddings()
+    targets = input_ids[:, 1:]
+    B, T, H = hidden.shape
+
+    def chunk_lp(h: torch.Tensor, tgt: torch.Tensor) -> torch.Tensor:
+        logits = head(h).float()
+        if temperature != 1.0:
+            logits = logits / temperature
+        return logits.gather(-1, tgt.unsqueeze(-1)).squeeze(-1) - torch.logsumexp(logits, dim=-1)
+
+    flat_h, flat_t = hidden.reshape(B * T, H), targets.reshape(B * T)
+    outs = []
+    for s in range(0, B * T, chunk_tokens):
+        h, t = flat_h[s : s + chunk_tokens], flat_t[s : s + chunk_tokens]
+        outs.append(checkpoint(chunk_lp, h, t, use_reentrant=False) if torch.is_grad_enabled() else chunk_lp(h, t))
+    return torch.cat(outs).view(B, T)
+
+
+def token_logps_reference(model, input_ids, attention_mask, temperature: float = 1.0) -> torch.Tensor:
+    """Unchunked version, kept only as the oracle for the chunked one."""
+    logits = model(input_ids=input_ids, attention_mask=attention_mask).logits[:, :-1].float()
     if temperature != 1.0:
         logits = logits / temperature
     target = input_ids[:, 1:].unsqueeze(-1)

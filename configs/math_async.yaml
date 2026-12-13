@@ -1,0 +1,18 @@
+# Extension 1 base config: MATH, long reasoning (2,048-token cap), disaggregated.
+# Arms vary async.k, sync.method/policy and async.rollout_gpus (PLAN.md §4.4).
+# Model and the exact batch size are settled by the M0 pilot (DECISIONS.md).
+model: 1b
+task: math
+policy: full
+sync: {method: packed, buffer_mb: 1024, pause_mode: keep}
+async: {k: 0, rollout_gpus: 1, max_inflight_per_engine: 64}
+grpo:
+  prompts_per_step: 32
+  num_generations: 8
+  max_completion_length: 2048
+  learning_rate: 1.0e-6
+  max_steps: 100
+  micro_tokens: 16384
+  gradient_checkpointing: true
+loss: {loss_type: grpo, correction: seq_mis, seq_high: 3.0}
+eval: {at_steps: [25, 50, 75, 100]}

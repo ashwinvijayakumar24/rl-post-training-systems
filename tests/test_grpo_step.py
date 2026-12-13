@@ -87,3 +87,23 @@ def test_step_increases_logprob_of_rewarded_completions():
         grpo_step(model, opt, trajs, LossConfig(), StepConfig(group_size=4), device="cpu")
     assert mean_lp(True) > before_good
     assert mean_lp(False) < before_bad
+
+
+@pytest.mark.parametrize("temperature", [1.0, 0.7])
+def test_chunked_logps_match_reference_value_and_grad(temperature):
+    from pts.train.batching import token_logps_reference
+
+    torch.manual_seed(0)
+    model = tiny_llama()
+    ids = torch.randint(1, 128, (3, 17))
+    mask = torch.ones_like(ids)
+    w = torch.randn(3, 16)
+    a = token_logps(model, ids, mask, temperature, chunk_tokens=7)
+    (a * w).sum().backward()
+    ga = [p.grad.clone() for p in model.parameters()]
+    model.zero_grad()
+    b = token_logps_reference(model, ids, mask, temperature)
+    (b * w).sum().backward()
+    assert torch.allclose(a, b, atol=1e-5)
+    for x, y in zip(ga, (p.grad for p in model.parameters())):
+        assert torch.allclose(x, y, atol=1e-5)

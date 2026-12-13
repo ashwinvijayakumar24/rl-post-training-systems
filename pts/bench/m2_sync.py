@@ -65,7 +65,7 @@ async def logprob_gap(engine: HTTPEngine, model, n: int = 4) -> float:
     return statistics.mean(gaps)
 
 
-def perturb(model, scale: float = 0.02, seed: int = 0) -> None:
+def perturb(model, scale: float = 0.1, seed: int = 0) -> None:
     g = torch.Generator(device="cuda").manual_seed(seed)
     with torch.no_grad():
         for p in model.parameters():

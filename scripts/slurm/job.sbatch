@@ -108,7 +108,12 @@ continuation_args() {
   local tl gres
   tl=$(squeue -h -j "$SLURM_JOB_ID" -o %l 2>/dev/null || true)
   gres=$(squeue -h -j "$SLURM_JOB_ID" -o %b 2>/dev/null | sed -e 's#^gres[/:]##' -e 's#,gres[/:]#,#g' || true)
-  case "$gres" in ""|"(null)"|N/A) gres=${SLURM_GPUS_ON_NODE:+gpu:$SLURM_GPUS_ON_NODE} ;; esac
+  case "$gres" in ""|"(null)"|N/A)
+    # squeue's %b is N/A on some PACE jobs; the allocated TRES still names the type.
+    gres=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'gres/gpu:[a-z0-9_]*=[0-9]*' | head -1 \
+           | sed -E 's#gres/gpu:([a-z0-9_]+)=([0-9]+)#gpu:\1:\2#' || true)
+    [ -n "$gres" ] || gres=${SLURM_GPUS_ON_NODE:+gpu:$SLURM_GPUS_ON_NODE} ;;
+  esac
   echo "--job-name=$SLURM_JOB_NAME --partition=$SLURM_JOB_PARTITION --qos=${SLURM_JOB_QOS:-embers}" \
        "--account=$SLURM_JOB_ACCOUNT --nodes=1 --ntasks=1 ${tl:+--time=$tl} ${gres:+--gres=$gres}" \
        "${SLURM_CPUS_PER_TASK:+--cpus-per-task=$SLURM_CPUS_PER_TASK}" \

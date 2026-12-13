@@ -21,6 +21,9 @@ case $GPU in
   *) echo "full-weight 3B needs an 80 GB GPU: h100 or h200 (see header for LoRA)" >&2; exit 1 ;;
 esac
 TRAIN="--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:2 --cpus-per-task=16 --mem=160G --time=08:00:00"
+# Preemption and the 8 h limit: job.sbatch checkpoints on USR1/TERM and submits a
+# continuation with exactly these flags (PTS_SBATCH_ARGS; DECISIONS.md D12).
+SIG="--signal=B:USR1@900"
 FILT="--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:1 --cpus-per-task=8 --mem=64G --time=08:00:00"
 FILTER_OUT=results/m6/filter
 mkdir -p logs
@@ -37,13 +40,15 @@ RATES="--set data.pass_rate_file=$FILTER_OUT/pass_rates.jsonl"
 # 2. Multi-turn and single-turn arms, 3 seeds each, after the filter succeeds.
 for seed in 0 1 2; do
   for arm in multi single; do
-    jid=$(sbatch --parsable $TRAIN $DEP --job-name=m6_${arm}_s$seed scripts/slurm/job.sbatch pts.train.grpo_async \
+    jid=$(PTS_SBATCH_ARGS="$TRAIN --job-name=m6_${arm}_s$seed" sbatch --parsable $TRAIN $SIG $DEP \
+      --job-name=m6_${arm}_s$seed scripts/slurm/job.sbatch pts.train.grpo_async \
       --config configs/code_$arm.yaml --out results/m6/$GPU/$arm/seed$seed --set seed=$seed $RATES)
     echo "$arm seed $seed: job $jid"
   done
 done
 
 # 3. One leaky-reward run (planted vulnerability; the gate should refuse it).
-jid=$(sbatch --parsable $TRAIN $DEP --job-name=m6_leaky_s0 scripts/slurm/job.sbatch pts.train.grpo_async \
+jid=$(PTS_SBATCH_ARGS="$TRAIN --job-name=m6_leaky_s0" sbatch --parsable $TRAIN $SIG $DEP \
+  --job-name=m6_leaky_s0 scripts/slurm/job.sbatch pts.train.grpo_async \
   --config configs/code_leaky.yaml --out results/m6/$GPU/leaky/seed0 --set seed=0 $RATES)
 echo "leaky seed 0: job $jid"

@@ -37,6 +37,7 @@ import torch
 from pts.paths import LLAMA_1B, LLAMA_3B, model_dir
 from pts.rollout.http_engine import HTTPEngine
 from pts.rollout.server import start_server, stop_server, wait_ready
+from pts.sync import full_weights
 from pts.train.batching import token_logps
 
 MODELS = {"1b": LLAMA_1B, "3b": LLAMA_3B}
@@ -72,8 +73,8 @@ def perturb(model, scale: float = 0.02, seed: int = 0) -> None:
 
 
 async def bench_full(model, engine: HTTPEngine, reps: int, packed: bool, buffer_mb: int | None) -> dict:
-    await engine.init_weight_transfer(free_port(), packed=packed,
-                                      buffer_bytes=buffer_mb * 2**20 if buffer_mb else None)
+    group = await full_weights.init_group([engine], free_port(), packed=packed,
+                                          buffer_bytes=buffer_mb * 2**20 if buffer_mb else None)
     out = {"mode": f"packed_{buffer_mb}MB" if packed else "unpacked", "pushes": []}
     gap_before = await logprob_gap(engine, model)
     for rep in range(reps + 1):
@@ -82,7 +83,7 @@ async def bench_full(model, engine: HTTPEngine, reps: int, packed: bool, buffer_
         tensors = [(n, p.detach().to(torch.bfloat16)) for n, p in model.named_parameters()]
         torch.cuda.synchronize()
         convert_s = time.perf_counter() - t0
-        r = await engine.push_full_weights(tensors, version=rep + 1)
+        r = await full_weights.push([engine], group, tensors, version=rep + 1)
         r["convert_s"] = convert_s
         if rep > 0:  # rep 0 is warm-up (NCCL channel setup, allocator)
             out["pushes"].append(r)

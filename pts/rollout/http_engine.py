@@ -6,17 +6,9 @@ client with the model's chat template and sent as token ids to /v1/completions w
 produced. Re-tokenizing decoded text can yield different ids, which would make the
 trainer score tokens the sampler never produced.
 
-Weight updates use vLLM's native NCCL weight-transfer engine. The trainer joins a
-2-rank NCCL group as rank 0 (the server's worker is rank 1). An update is:
-
-    POST /start_weight_update
-    POST /update_weights {names, dtype_names, shapes}   (server blocks in NCCL receive)
-      ... concurrently the trainer broadcasts the tensors in the same order ...
-    POST /finish_weight_update {weight_version}
-
-"packed" mode (fixed at init) concatenates tensors into buffers of a fixed size and
-broadcasts one buffer at a time, double-buffered on two CUDA streams; unpacked mode
-broadcasts each tensor separately. Both are measured in M2.
+Full-weight updates over NCCL live in ``pts.sync.full_weights`` (one broadcast reaches
+every server); adapter updates in ``pts.sync.adapter_sync``. This class provides the
+HTTP calls both use.
 """
 from __future__ import annotations
 
@@ -36,7 +28,6 @@ class HTTPEngine:
         self.adapter: str | None = None  # LoRA adapter name used for generation, if any
         self._sem = asyncio.Semaphore(max_concurrency)
         self._session: aiohttp.ClientSession | None = None
-        self.comm = None
 
     async def _sess(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
@@ -95,64 +86,6 @@ class HTTPEngine:
                 return (await self.post("/v1/completions", payload))["choices"][0]["text"]
 
         return await asyncio.gather(*(one(r) for r in rows))
-
-    # ---- full-weight transfer over NCCL --------------------------------------------
-    async def init_weight_transfer(self, master_port: int, packed: bool, buffer_bytes: int | None = None,
-                                   num_buffers: int = 2) -> None:
-        """Join the trainer (rank 0, current CUDA device) and the server (rank 1)."""
-        from vllm.distributed.weight_transfer.nccl_common import trainer_init
-
-        info = {"master_address": "127.0.0.1", "master_port": master_port, "rank_offset": 1, "world_size": 2,
-                "packed": packed, "packed_num_buffers": num_buffers}
-        if buffer_bytes:
-            info["packed_buffer_size_bytes"] = buffer_bytes
-        self.packed, self.buffer_bytes, self.num_buffers = packed, buffer_bytes, num_buffers
-        loop = asyncio.get_running_loop()
-        # the server blocks in the NCCL rendezvous, so the trainer must join concurrently
-        server = asyncio.ensure_future(self.post("/init_weight_transfer_engine", {"init_info": info}))
-        self.comm = await loop.run_in_executor(None, trainer_init, info)
-        await server
-
-    async def push_full_weights(self, named_tensors: list[tuple[str, "object"]], version: int) -> dict:
-        """Broadcast ``named_tensors`` (already on GPU, already in the serving dtype).
-
-        Returns a breakdown: HTTP control time, NCCL send time (trainer side, synchronized),
-        and total wall time.
-        """
-        import torch
-
-        meta = {"names": [n for n, _ in named_tensors],
-                "dtype_names": [str(t.dtype).removeprefix("torch.") for _, t in named_tensors],
-                "shapes": [list(t.shape) for _, t in named_tensors]}
-        t0 = time.perf_counter()
-        await self.post("/start_weight_update", {})
-        t1 = time.perf_counter()
-        recv = asyncio.ensure_future(self.post("/update_weights", {"update_info": meta}))
-        loop = asyncio.get_running_loop()
-
-        def send():
-            if self.packed:
-                from vllm.distributed.weight_transfer.packed_tensor import packed_nccl_broadcast_producer
-
-                kw = {"buffer_size_bytes": self.buffer_bytes} if self.buffer_bytes else {}
-                packed_nccl_broadcast_producer(iterator=iter(named_tensors), group=self.comm, src=0,
-                                               post_iter_func=lambda item: item[1], num_buffers=self.num_buffers,
-                                               **kw)
-            else:
-                for _, t in named_tensors:
-                    self.comm.broadcast(t, src=0, stream=torch.cuda.current_stream())
-            torch.cuda.synchronize()
-
-        await loop.run_in_executor(None, send)
-        t2 = time.perf_counter()
-        await recv
-        t3 = time.perf_counter()
-        await self.post("/finish_weight_update", {"weight_version": str(version)})
-        t4 = time.perf_counter()
-        self.version = version
-        nbytes = sum(t.numel() * t.element_size() for _, t in named_tensors)
-        return {"total_s": t4 - t0, "start_s": t1 - t0, "send_s": t2 - t1, "recv_tail_s": t3 - t2,
-                "finish_s": t4 - t3, "tensors": len(named_tensors), "bytes": nbytes}
 
     # ---- LoRA adapters ----------------------------------------------------------------
     async def load_adapter(self, name: str, path: str, version: int) -> float:

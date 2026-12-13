@@ -14,10 +14,25 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import dataclass
 
 import aiohttp
 
 from pts.core.trajectory import Trajectory
+
+
+@dataclass
+class Generation:
+    """One completion of ``generate_from_ids``: the sampled ids and their behavior
+    log-probs, the text vLLM returned (cut right after a matched stop string), why
+    generation ended (``"stop"`` or ``"length"``), and the engine's weight version
+    when the request was submitted."""
+    token_ids: list[int]
+    logprobs: list[float]
+    text: str
+    finish_reason: str
+    version: int
+    latency_s: float = 0.0
 
 
 class HTTPEngine:
@@ -82,6 +97,39 @@ class HTTPEngine:
                                     finish_reason=c.get("finish_reason") or "stop",
                                     info={"text": c["text"], "answer": row["answer"], "latency_s": dt}))
         return trajs
+
+    async def generate_from_ids(self, ids: list[int], *, n: int = 1, max_tokens: int, temperature: float = 1.0,
+                                seed: int | None = None, stop: list[str] | None = None) -> list[Generation]:
+        """Continue from an exact token-id prefix; used by multi-turn episodes.
+
+        Each turn of an episode re-sends the whole conversation so far as token ids.
+        vLLM's prefix cache recognizes the shared prefix, so only the new tokens are
+        prefilled, as long as the episode stays on this engine (sticky routing).
+
+        ``stop`` strings end generation and are kept in the output
+        (``include_stop_str_in_output``), so the action tag is part of the model's own
+        tokens. vLLM matches stop strings on detokenized text, so the last token may run
+        a few characters past the tag (Llama has a single ``/>\\n\\n`` token, for
+        example). ``token_ids`` keep that whole token: they are exactly what was sampled.
+        """
+        payload = {"model": self.adapter or "policy", "prompt": list(ids), "n": n, "temperature": temperature,
+                   "top_p": 1.0, "max_tokens": max_tokens, "logprobs": 0, "return_token_ids": True,
+                   "return_tokens_as_token_ids": True}
+        if stop:
+            payload["stop"] = list(stop)
+            payload["include_stop_str_in_output"] = True
+        if seed is not None:
+            payload["seed"] = seed
+        version = self.version
+        async with self._sem:
+            t0 = time.perf_counter()
+            res = await self.post("/v1/completions", payload)
+            dt = time.perf_counter() - t0
+        return [Generation(token_ids=list(c["token_ids"]),
+                           logprobs=[float(x) for x in c["logprobs"]["token_logprobs"]],
+                           text=c["text"], finish_reason=c.get("finish_reason") or "stop", version=version,
+                           latency_s=dt)
+                for c in res["choices"]]
 
     async def greedy(self, rows: list[dict], max_tokens: int) -> list[str]:
         async def one(row):

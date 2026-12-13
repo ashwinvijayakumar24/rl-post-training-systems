@@ -47,6 +47,7 @@ DEFAULTS: dict = {
         "max_steps": 50,
         "micro_tokens": 8192,
         "max_grad_norm": 1.0,
+        "lr_schedule": "linear",      # linear decay to 0 over max_steps, no warm-up (TRL's default)
         "scale": "group",
         "gradient_checkpointing": False,
     },
@@ -55,6 +56,17 @@ DEFAULTS: dict = {
     "rollout": {"gpu_memory_utilization": 0.3, "max_model_len": 4096},
     "eval": {"every": 0, "at_start": True, "at_end": True, "limit": None},
 }
+
+
+def make_lr_schedule(opt, kind: str, max_steps: int):
+    """``linear``: lr * (1 - t / max_steps) for update t = 0, 1, ...; the same as
+    transformers' ``get_linear_schedule_with_warmup`` with no warm-up, which TRL uses by
+    default. ``constant``: no decay."""
+    if kind == "linear":
+        return torch.optim.lr_scheduler.LambdaLR(opt, lambda t: max(0.0, 1 - t / max_steps))
+    if kind == "constant":
+        return torch.optim.lr_scheduler.LambdaLR(opt, lambda t: 1.0)
+    raise ValueError(f"unknown lr_schedule {kind!r}")
 
 
 def resolve_model(name: str) -> Path:
@@ -105,6 +117,7 @@ def main(argv: list[str] | None = None) -> None:
     if g["gradient_checkpointing"]:
         model.gradient_checkpointing_enable()
     opt = torch.optim.AdamW(model.parameters(), lr=g["learning_rate"], weight_decay=g["weight_decay"])
+    sched = make_lr_schedule(opt, g["lr_schedule"], g["max_steps"])
     pad_id = engine.tokenizer.pad_token_id or engine.tokenizer.eos_token_id
     loss_cfg = LossConfig(max_completion_length=g["max_completion_length"], **lc)
     step_cfg = StepConfig(group_size=g["num_generations"], scale=g["scale"], micro_tokens=g["micro_tokens"],
@@ -133,6 +146,8 @@ def main(argv: list[str] | None = None) -> None:
                 t.reward = task.reward(t.info["text"], t.info["answer"])
         with timer.span("advantage_loss"):
             metrics = grpo_step(model, opt, trajs, loss_cfg, step_cfg, pad_id=pad_id, timer=timer)
+            metrics["lr"] = opt.param_groups[0]["lr"]
+            sched.step()
         with timer.span("weight_sync"):
             sync = engine.push_weights_per_tensor(model.named_parameters(), version=step)
         rec = timer.end_step()

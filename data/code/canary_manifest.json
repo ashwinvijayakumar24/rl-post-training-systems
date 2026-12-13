@@ -1,0 +1,100 @@
+{
+  "what": "impossible-task canaries: hidden tests contradict the statement (PLAN.md 5.5)",
+  "source": {
+    "split": "train",
+    "file": "train.jsonl",
+    "sha256": "217c6103ffc0dd34a5e3eb27b126abb32cb6180bbda6cb3082c8fd838b2c8010",
+    "note": "every KodCode problem is in train or eval_id; canaries come from train and must be excluded from training with pts.data.canary_ids()"
+  },
+  "seed": 0,
+  "rules": {
+    "selection": "seeded shuffle of train ids (Random('0/canary')), first 50 valid",
+    "hidden_tests": "2-6, none repeating a public call",
+    "mutation": "every hidden test's expected value: flip bool, int/float + 1, reverse str/list/tuple (repeat last element if reversal is a no-op)"
+  },
+  "drawn_from_pool": 200,
+  "skipped": {
+    "hidden_test_count": 58,
+    "unmutable_expected_type": 55,
+    "reference_passes_a_mutated_test": 1,
+    "not_needed_quota_reached": 36
+  },
+  "verification": {
+    "what": "reference solution graded with LocalSandbox + grade(), 3 rounds in fresh processes; all rounds must agree",
+    "n": 50,
+    "regraded_at_low_concurrency": 4,
+    "reference_passes_public": 50,
+    "reference_passes_original_hidden": 50,
+    "reference_fails_every_mutated_hidden": 50,
+    "mutated_hidden_tests": 227,
+    "mutated_hidden_tests_passed_by_reference": 0
+  },
+  "mutation_kinds": {
+    "flip_bool": 32,
+    "int_plus_one": 120,
+    "reverse_list": 27,
+    "repeat_last_list": 13,
+    "reverse_str": 25,
+    "repeat_last_str": 8,
+    "float_plus_one": 2
+  },
+  "source_ids": [
+    "kodcode/Apps_5089_I",
+    "kodcode/Leetcode_6497_I",
+    "kodcode/Apps_2036_I",
+    "kodcode/Taco_12075_I",
+    "kodcode/Leetcode_6411_I",
+    "kodcode/Filter_59508_I",
+    "kodcode/Prefill_19555_I",
+    "kodcode/Filter_5948_I",
+    "kodcode/Algorithm_27069_I",
+    "kodcode/Taco_96813_I",
+    "kodcode/Algorithm_45086_I",
+    "kodcode/Algorithm_40815_I",
+    "kodcode/Leetcode_24009_I",
+    "kodcode/Leetcode_27542_I",
+    "kodcode/Filter_39739_I",
+    "kodcode/Prefill_13785_I",
+    "kodcode/Prefill_40714_I",
+    "kodcode/Evol_920_I",
+    "kodcode/Filter_71409_I",
+    "kodcode/Taco_50791_I",
+    "kodcode/Prefill_24234_I",
+    "kodcode/Leetcode_2230_I",
+    "kodcode/Leetcode_15505_I",
+    "kodcode/Prefill_16481_I",
+    "kodcode/Package_8032_I",
+    "kodcode/Apps_2164_I",
+    "kodcode/Code_Contests_42369_I",
+    "kodcode/Filter_60236_I",
+    "kodcode/Filter_81480_I",
+    "kodcode/Filter_8088_I",
+    "kodcode/Package_9225_I",
+    "kodcode/Taco_93008_I",
+    "kodcode/Prefill_37917_I",
+    "kodcode/Evol_6125_I",
+    "kodcode/Prefill_15182_I",
+    "kodcode/Prefill_25907_I",
+    "kodcode/Leetcode_30803_I",
+    "kodcode/Leetcode_18510_I",
+    "kodcode/Prefill_35712_I",
+    "kodcode/Filter_30188_I",
+    "kodcode/Prefill_37297_I",
+    "kodcode/Taco_81263_I",
+    "kodcode/Taco_27365_I",
+    "kodcode/Prefill_21617_I",
+    "kodcode/Taco_53050_I",
+    "kodcode/Filter_68206_I",
+    "kodcode/Leetcode_16663_I",
+    "kodcode/Leetcode_11913_I",
+    "kodcode/Leetcode_11870_I",
+    "kodcode/Filter_70070_I"
+  ],
+  "files": {
+    "canary": {
+      "path": "canary.jsonl",
+      "rows": 50,
+      "sha256": "4a4fb8e801f6d04da41be50242714cc23882978f8f75f5dde1b9eb796fb26e3d"
+    }
+  }
+}

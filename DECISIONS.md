@@ -66,3 +66,13 @@ Generation is 38% of the colocated step. Consequence for E1-a: on separate GPUs,
 overlap can hide at most min(generation, training) per step, so the expected speedup over
 the synchronous disaggregated arm is bounded by about 1 + 36/48 = 1.75x, before sync
 costs. This is recorded now so the measured result is judged against it.
+
+## D10. M1 compares against TRL 1.14 defaults: `dapo` loss and linear LR decay
+The A0 baseline (`grpo-rollout-profiling/configs/baseline.yaml`) sets only batch shape,
+lengths, temperature, LR and beta, so everything else is TRL 1.14.2's default, read from
+`GRPOConfig()` on PACE: loss_type `dapo`, linear LR decay to 0 with no warm-up, AdamW
+(0.9, 0.999, 1e-8), weight decay 0, grad-norm clip 1.0, clip eps 0.2 both sides, group
+reward scaling, sequence-level masked importance correction, fp32 weights with bf16
+autocast. The first A1 seeds used `grpo` loss with a constant LR; they are kept as the
+variant `a1_grpo_constlr` (an ablation, not the M1 comparison). A1 now uses `dapo` and the
+linear schedule (`make_lr_schedule`, checked equal to transformers' schedule).

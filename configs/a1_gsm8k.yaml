@@ -8,10 +8,11 @@ grpo:
   max_completion_length: 256
   temperature: 1.0
   learning_rate: 1.0e-6
+  lr_schedule: linear   # TRL default: linear decay to 0, no warm-up
   max_steps: 100
   micro_tokens: 4096      # ~ the TRL reference: 8 completions x ~400 tokens
 loss:
-  loss_type: grpo
+  loss_type: dapo       # TRL 1.14's default; A0 runs TRL defaults (DECISIONS.md D10)
   beta: 0.0
   correction: seq_mis     # TRL's default vLLM correction: sequence mask, ratio <= 3
   seq_high: 3.0

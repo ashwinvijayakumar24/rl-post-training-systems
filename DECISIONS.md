@@ -101,3 +101,10 @@ and counters, written atomically every 10 steps or 20 minutes. Async in-flight r
 are lost and their prompts replayed. Throughput across resumes is `steps / train_s`;
 `train_s` excludes checkpoint writes, restart set-up and work redone after a kill
 (`lost_s`, from `resumes.jsonl`). Details: `pts/train/resume.py`.
+
+## D13. Extension 1 runs on H200
+D8 requires one GPU type per comparison; it does not fix which. On 2026-12-13 the free
+`embers` tier had 18 jobs running on H200 against 2 on H100 (195 and 425 pending), and
+H200 fits full-weight 3B with room to spare. All M2-M4 arms therefore run on 2x H200
+(`scripts/run_m2.sh h200` etc.). H100 sync numbers already measured stay as a second
+data point; no comparison mixes the two.

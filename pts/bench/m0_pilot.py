@@ -92,6 +92,7 @@ def train_pass_timing(model_path, records, micro_tokens=16384):
     model = AutoModelForCausalLM.from_pretrained(model_path, dtype=torch.bfloat16).cuda()
     model.gradient_checkpointing_enable()
     model.config.use_cache = False
+    # bf16 weights here: this measures pass time, not optimizer memory
     seqs = [r["prompt_ids"] + r["token_ids"] for r in records]
     # Pack into micro-batches by padded token count, longest first (what a trainer does).
     order = sorted(range(len(seqs)), key=lambda i: -len(seqs[i]))
@@ -104,6 +105,8 @@ def train_pass_timing(model_path, records, micro_tokens=16384):
     if cur:
         batches.append(cur)
 
+    from pts.train.batching import token_logps
+
     def run(train: bool) -> float:
         torch.cuda.synchronize()
         t0 = time.perf_counter()
@@ -115,17 +118,15 @@ def train_pass_timing(model_path, records, micro_tokens=16384):
                 ids[j, : len(seqs[i])] = torch.tensor(seqs[i])
                 mask[j, : len(seqs[i])] = 1
             ids, mask = ids.cuda(), mask.cuda()
+            # same chunked log-prob code the trainer uses (pts/train/batching.py)
             if train:
                 model.train()
-                logits = model(input_ids=ids, attention_mask=mask).logits
-                lp = torch.log_softmax(logits[:, :-1].float(), -1).gather(-1, ids[:, 1:].unsqueeze(-1)).squeeze(-1)
+                lp = token_logps(model, ids, mask)
                 (-(lp * mask[:, 1:]).sum() / mask.sum()).backward()
             else:
                 model.eval()
                 with torch.no_grad():
-                    logits = model(input_ids=ids, attention_mask=mask).logits
-                    torch.log_softmax(logits.float(), -1)
-            del logits
+                    token_logps(model, ids, mask)
         torch.cuda.synchronize()
         return time.perf_counter() - t0
 

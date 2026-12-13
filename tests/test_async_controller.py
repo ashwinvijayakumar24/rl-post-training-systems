@@ -99,3 +99,14 @@ async def test_rollout_error_is_surfaced():
     assert isinstance(ctl.error, RuntimeError)
     await ctl.stop()
     task.cancel()
+
+
+def test_physical_gpu_maps_through_slurm_visible_devices(monkeypatch):
+    from pts.rollout.server import physical_gpu
+
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3,5,6")
+    assert physical_gpu(0) == "3" and physical_gpu(1) == "5"
+    with pytest.raises(ValueError):
+        physical_gpu(3)
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES")
+    assert physical_gpu(2) == "2"

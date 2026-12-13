@@ -25,6 +25,22 @@ import urllib.request
 from pathlib import Path
 
 
+def physical_gpu(index: int) -> str:
+    """The device id to give a child process for this job's ``index``-th GPU.
+
+    Slurm restricts a job to its GPUs through CUDA_VISIBLE_DEVICES (for example "3,5").
+    A child must get the parent's entry at ``index`` ("5" for index 1), not "1", which
+    would be a different physical GPU, possibly one owned by another job.
+    """
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    if not visible:
+        return str(index)
+    ids = [x.strip() for x in visible.split(",") if x.strip()]
+    if index >= len(ids):
+        raise ValueError(f"GPU index {index} but this job only sees {ids}")
+    return ids[index]
+
+
 def start_server(model_path: str, gpu: int, port: int, log_path: Path, *, gpu_memory_utilization: float = 0.85,
                  max_model_len: int = 4096, enable_lora: bool = False, max_lora_rank: int = 16, max_loras: int = 4,
                  seed: int = 0, extra: list[str] | None = None) -> subprocess.Popen:
@@ -42,7 +58,7 @@ def start_server(model_path: str, gpu: int, port: int, log_path: Path, *, gpu_me
         cmd += ["--enable-lora", "--max-lora-rank", str(max_lora_rank), "--max-loras", str(max_loras)]
     cmd += list(extra or [])
     env = dict(os.environ)
-    env.update({"CUDA_VISIBLE_DEVICES": str(gpu), "VLLM_SERVER_DEV_MODE": "1",
+    env.update({"CUDA_VISIBLE_DEVICES": physical_gpu(gpu), "VLLM_SERVER_DEV_MODE": "1",
                 "VLLM_WORKER_MULTIPROC_METHOD": "spawn", "VLLM_ALLOW_RUNTIME_LORA_UPDATING": "1"})
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log = open(log_path, "w")

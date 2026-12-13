@@ -43,3 +43,26 @@ arms makes the comparison fair by construction (tests/test_async_controller.py).
 ## D8. GPU types
 Debug and smoke runs: L40S. Each benchmark comparison runs all its arms on one GPU type,
 recorded in run.json; the type is whichever of H100/H200 the queue gives first.
+
+## D9. Extension 1 uses Llama 3.2 3B Instruct on MATH with a 2,048-token cap
+M0 pilot (L40S, temperature 1.0, 8 samples per problem; `results/m0_pilot/`):
+
+| | 1B | 3B |
+|---|---|---|
+| MATH-500 strict accuracy | 8.6% | 31.9% |
+| train sample (256 problems) strict | 12.9% | 50.5% |
+| train groups all wrong (no GRPO signal) | 49% | 12% |
+| train groups mixed (usable signal) | 51% | 80% |
+| completion length p50 / p90 | 336 / 1,707 | 361 / 1,307 |
+| answers hitting the 2,048 cap | 8.7% | 7.9% |
+
+With 1B, half of every batch carries no learning signal; 3B leaves 80% usable and has
+room to improve (level 5 is 33%). The 2,048 cap truncates under 10%, while keeping the
+long tail (p90 1.3K, p99 at the cap) that async generation is meant to hide.
+
+Estimated synchronous step for 32 prompts x 8 samples on one L40S: generation 36 s,
+training forward+backward 48 s (the old-log-prob pass, 11 s, is skipped in our loop).
+Generation is 38% of the colocated step. Consequence for E1-a: on separate GPUs, async
+overlap can hide at most min(generation, training) per step, so the expected speedup over
+the synchronous disaggregated arm is bounded by about 1 + 36/48 = 1.75x, before sync
+costs. This is recorded now so the measured result is judged against it.

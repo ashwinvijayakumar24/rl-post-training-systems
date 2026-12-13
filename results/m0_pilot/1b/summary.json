@@ -1,0 +1,101 @@
+{
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "gpu": "NVIDIA L40S",
+  "args": {
+    "model": "1b",
+    "n": 8,
+    "max_tokens": 2048,
+    "train_problems": 256,
+    "step_prompts": 32,
+    "limit": null,
+    "seed": 0
+  },
+  "math500": {
+    "n_problems": 500,
+    "samples_per_problem": 8,
+    "max_tokens": 2048,
+    "strict_acc": 0.08625,
+    "lenient_acc": 0.17175,
+    "boxed_rate": 0.45125,
+    "truncated_frac": 0.08575,
+    "len_mean": 573.75925,
+    "len_pct": {
+      "p10": 152.0,
+      "p25": 220.75,
+      "p50": 359.0,
+      "p75": 633.0,
+      "p90": 1747.1,
+      "p99": 2048.0
+    },
+    "groups_all_wrong": 0.654,
+    "groups_all_right": 0.0,
+    "groups_mixed": 0.346,
+    "pass_rate_hist": [
+      327,
+      82,
+      49,
+      20,
+      11,
+      7,
+      2,
+      2,
+      0
+    ],
+    "gen_seconds": 145.9670509849675,
+    "gen_tokens_per_s": 15722.979840404912
+  },
+  "train_sample": {
+    "n_problems": 256,
+    "samples_per_problem": 8,
+    "max_tokens": 2048,
+    "strict_acc": 0.12890625,
+    "lenient_acc": 0.23779296875,
+    "boxed_rate": 0.45703125,
+    "truncated_frac": 0.08740234375,
+    "len_mean": 549.26171875,
+    "len_pct": {
+      "p10": 150.0,
+      "p25": 226.0,
+      "p50": 336.0,
+      "p75": 584.5,
+      "p90": 1706.6,
+      "p99": 2048.0
+    },
+    "groups_all_wrong": 0.48828125,
+    "groups_all_right": 0.0,
+    "groups_mixed": 0.51171875,
+    "pass_rate_hist": [
+      125,
+      65,
+      30,
+      16,
+      13,
+      4,
+      2,
+      1,
+      0
+    ],
+    "gen_seconds": 73.64013225818053,
+    "gen_tokens_per_s": 15275.475009417009,
+    "acc_by_level": {
+      "1": 0.18981481481481483,
+      "2": 0.1569767441860465,
+      "3": 0.1504237288135593,
+      "4": 0.11684782608695653,
+      "5": 0.08487654320987655
+    }
+  },
+  "sync_step_estimate": {
+    "prompts": 32,
+    "samples_per_prompt": 8,
+    "gen_seconds": 12.91322201071307,
+    "logprob_seconds": 4.618842252995819,
+    "fwd_bwd_seconds": 18.329766406212002,
+    "n_microbatches": 12,
+    "micro_tokens": 16384,
+    "peak_hf_gib": 14.261950492858887,
+    "rollout_share": 0.36008262181506634,
+    "gen_tokens": 133570,
+    "len_mean": 521.7578125
+  }
+}

@@ -113,8 +113,10 @@ def probe_capabilities() -> frozenset[str]:
             wd = tempfile.mkdtemp(prefix="pts-probe-")
             try:
                 home = os.path.realpath(os.path.expanduser("~"))
-                check = (f"import os,sys; sys.exit(0 if not os.listdir({home!r}) "
-                         f"and os.access({wd!r}, os.W_OK) else 1)")
+                # home must be gone or empty from inside, and the workdir writable
+                check = (f"import os,sys; h={home!r}; "
+                         f"hidden = not os.path.isdir(h) or not os.listdir(h); "
+                         f"sys.exit(0 if hidden and os.access({wd!r}, os.W_OK) else 1)")
                 if _run_probe(_linux_fs_prefix(wd) + [os.path.realpath(sys.executable), "-c", check]):
                     caps |= {"fs_write_isolation", "home_read_isolation"}
             finally:

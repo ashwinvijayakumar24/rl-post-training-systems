@@ -14,3 +14,9 @@ results/**/*.log
 # Private working notes: kept locally, never committed
 private/
 .venv/
+
+# resume checkpoints (tens of GB; deleted when a run finishes) and atomic-write temp files
+results/**/resume/
+results/**/resume.tmp/
+results/**/resume.old/
+results/**/*.tmp

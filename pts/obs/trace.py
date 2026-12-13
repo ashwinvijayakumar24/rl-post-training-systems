@@ -91,26 +91,51 @@ class TraceWriter:
 
     Flushing every line means a run killed partway (preemption, OOM, time limit) still
     leaves every completed step on disk.
+
+    A fresh writer refuses a directory whose trace already has data, so two runs never
+    mix. ``resume=True`` is the one exception, used when a trainer continues from its
+    resume checkpoint (``pts/train/resume.py``): the existing ``run.json`` header is kept
+    (original start time, config, git SHA), the config must hash the same, the new
+    segment's environment and the ``resume`` record are appended to ``header["resumes"]``,
+    and new steps are appended to ``trace.jsonl``. The caller truncates the trace to the
+    checkpoint first (``resume.split_trace``).
     """
 
-    def __init__(self, run_dir: Path, config: dict, repo: Path | None = None, extra: dict | None = None):
+    def __init__(self, run_dir: Path, config: dict, repo: Path | None = None, extra: dict | None = None,
+                 resume: dict | None = None):
         self.run_dir = Path(run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)
         trace_path = self.run_dir / "trace.jsonl"
-        if trace_path.exists() and trace_path.stat().st_size > 0:
-            raise FileExistsError(f"{trace_path} already has data; refusing to mix two runs in one trace")
+        run_json = self.run_dir / "run.json"
         repo = repo or Path(__file__).resolve().parent.parent
-        self.header = {
-            "schema_version": SCHEMA_VERSION,
-            "started_unix": time.time(),
-            "config": config,
-            "config_hash": config_hash(config),
-            "git": git_info(repo),
-            "env": environment(),
-            **(extra or {}),
-        }
-        (self.run_dir / "run.json").write_text(json.dumps(self.header, indent=2, default=str) + "\n")
+        if resume is not None and run_json.exists():
+            self.header = json.loads(run_json.read_text())
+            if self.header.get("config_hash") != config_hash(config):
+                raise ValueError(f"resuming {self.run_dir} with a different config "
+                                 f"({config_hash(config)} != {self.header.get('config_hash')})")
+            for k in ("finished_unix", "status"):
+                self.header.pop(k, None)
+            self.header.setdefault("resumes", []).append(
+                {**resume, "git": git_info(repo), "env": environment()})
+        else:
+            if trace_path.exists() and trace_path.stat().st_size > 0:
+                raise FileExistsError(f"{trace_path} already has data; refusing to mix two runs in one trace")
+            self.header = {
+                "schema_version": SCHEMA_VERSION,
+                "started_unix": time.time(),
+                "config": config,
+                "config_hash": config_hash(config),
+                "git": git_info(repo),
+                "env": environment(),
+                **(extra or {}),
+            }
+        self._write_header()
         self._f = trace_path.open("a")
+
+    def _write_header(self) -> None:
+        tmp = self.run_dir / "run.json.tmp"
+        tmp.write_text(json.dumps(self.header, indent=2, default=str) + "\n")
+        tmp.replace(self.run_dir / "run.json")
 
     def write_step(self, record: dict, metrics: dict | None = None) -> None:
         line = {"schema_version": SCHEMA_VERSION, "wall_unix": time.time(), **record, "metrics": metrics or {}}
@@ -120,7 +145,7 @@ class TraceWriter:
     def finish(self, status: str = "completed", **fields) -> None:
         self._f.close()
         self.header.update({"finished_unix": time.time(), "status": status, **fields})
-        (self.run_dir / "run.json").write_text(json.dumps(self.header, indent=2, default=str) + "\n")
+        self._write_header()
 
 
 def read_trace(run_dir: Path) -> tuple[dict, list[dict]]:

@@ -506,3 +506,18 @@ async def evaluate_checkpoint(engine, name: str, out_dir: Path, sets: Mapping[st
     return await asyncio.get_running_loop().run_in_executor(None, lambda: write_code_eval(
         out_dir, name, rows, problems, k=int(ecfg["samples"]), n_boot=int(ecfg["n_boot"]), seed=seed,
         audit_k=int(ecfg["audit_k"]), base=base, extra={"seconds": gen_s, "n_episodes": len(rows)}))
+
+
+def load_code_eval(out_dir: str | Path, name: str) -> dict | None:
+    """Read back an evaluation ``write_code_eval`` finished in an earlier job segment, in
+    the same ``{"metrics", "items"}`` form, or None if it is missing or incomplete.
+    ``metrics.json`` is written last, so its presence means every other file is there."""
+    d = Path(out_dir) / "eval_code" / name
+    if not (d / "metrics.json").exists():
+        return None
+    metrics = json.loads((d / "metrics.json").read_text())
+    items = {}
+    for s in metrics.get("splits", {}):
+        f = d / f"per_item_{s}.jsonl"
+        items[s] = [json.loads(x) for x in f.read_text().splitlines() if x.strip()] if f.exists() else []
+    return {"metrics": metrics, "items": items}

@@ -85,3 +85,19 @@ the group's pool. `embers` has usage factor 0. Cost of this choice: low priority
 runs into one job. Audit on 2026-12-13: 82 jobs ran on embers; one early debug job ran
 73 s on inferno by a script default (1.2 H100-minutes, ~0.002% of the allocation), two
 more were cancelled before starting. Both scripts now default to embers.
+
+## D12. Preempted runs resubmit themselves and resume from `<out>/resume/`
+On embers `PreemptMode = CANCEL` (`PreemptType = preempt/qos`), so a preempted job is
+cancelled and `--requeue` never brings it back. The QOS gives `GraceTime = 1 h` between
+SIGTERM and SIGKILL and `PreemptExemptTime = 1 h`; at the 8-hour wall limit Slurm allows
+only `KillWait = 30 s`, so jobs ask for `--signal=B:USR1@900`. On SIGTERM or SIGUSR1,
+`scripts/slurm/job.sbatch` submits a continuation (same module, arguments and resources,
+`--dependency=afterany:<job>`) and forwards the signal; the trainer checkpoints between
+steps and exits 75. Guards: a `DONE` or `NO_RESUBMIT` marker in the run directory, any
+real error exit, a restart counter in the script (20), and in the trainer a total of 30
+resumes or 3 consecutive resumes from the same step. Checkpoints keep full fp32 weights
+(or LoRA params), AdamW state, LR schedule, RNG, policy version, prompt-stream position
+and counters, written atomically every 10 steps or 20 minutes. Async in-flight rollouts
+are lost and their prompts replayed. Throughput across resumes is `steps / train_s`;
+`train_s` excludes checkpoint writes, restart set-up and work redone after a kill
+(`lost_s`, from `resumes.jsonl`). Details: `pts/train/resume.py`.

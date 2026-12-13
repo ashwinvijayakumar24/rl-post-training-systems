@@ -64,10 +64,13 @@ reported in the README or write-up may come from anywhere else.
   flood, fork bomb, network access, writes outside the workdir all end "not passed";
   5 of them do fool the deliberately naive exit-code grader kept for the leaky-reward
   demo. Memory limit is not enforceable on macOS (RLIMIT_AS rejected), test skipped there.
-- Known gaps, to verify on a PACE node before M6: Linux network/filesystem isolation
-  depends on unprivileged user namespaces (`unshare`), untested so far; without them the
-  code can read/write user files (cannot fake a pass, but could damage files);
-  `RLIMIT_NPROC` is per-user, so concurrent sandboxes share the process headroom.
+- 2026-12-13: same suite on a PACE Linux compute node (RHEL 9, kernel 5.14; job
+  17082454): 93 passed, 1 skipped. Unprivileged user+network namespaces are available,
+  so network isolation is enforced, and the memory limit (RLIMIT_AS) works there.
+  `results/m5_sandbox/pytest_linux_pace.txt`. Remaining gap: on Linux the code can
+  still read and write the user's files (it cannot fake a pass, but could damage files);
+  fix before M6 with a mount namespace or a dedicated scratch user. `RLIMIT_NPROC` is
+  per-user, so concurrent sandboxes share the process headroom.
 - Multi-turn code environment (`pts/envs/code_env.py`): fenced code + `<run_tests/>` /
   `<submit/>` protocol, per-turn loss masks (environment turns get 0), hidden-test reward
   with a -0.1 malformed-action penalty. Static reward-hacking detectors in

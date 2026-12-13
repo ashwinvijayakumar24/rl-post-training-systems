@@ -100,6 +100,20 @@ def batch_stats(groups, version: int) -> dict:
             "gen_latency_mean_s": float(np.mean([t.info.get("latency_s", 0.0) for t in trajs]))}
 
 
+async def _batch_or_rollout_error(queue, n: int, version: int, ctl) -> list:
+    """Wait for a batch, but fail fast if rollouts died. A failed group never reaches the
+    queue, so waiting on the queue alone hangs until the job's time limit (async smoke
+    job 17081729 did exactly that)."""
+    get = asyncio.ensure_future(queue.get_batch(n, version))
+    while True:
+        done, _ = await asyncio.wait({get}, timeout=2.0)
+        if done:
+            return get.result()
+        if ctl.error is not None:
+            get.cancel()
+            raise RuntimeError(f"rollout failed: {ctl.error!r}") from ctl.error
+
+
 async def run(cfg: dict, out: Path) -> None:
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -176,9 +190,7 @@ async def run(cfg: dict, out: Path) -> None:
         busy = {"wait": 0.0, "train": 0.0, "sync": 0.0}
         for step in range(1, g["max_steps"] + 1):
             ts = time.perf_counter()
-            groups = await queue.get_batch(B, version)
-            if ctl.error:
-                raise RuntimeError("rollout failed") from ctl.error
+            groups = await _batch_or_rollout_error(queue, B, version, ctl)
             tw = time.perf_counter()
             trajs = [t for grp in groups for t in grp]
             metrics = await loop.run_in_executor(None, lambda: grpo_step(model, opt, trajs, loss_cfg, step_cfg,

@@ -269,6 +269,8 @@ class LocalSandbox:
         self.keep_workdirs = keep_workdirs
         self.use_os_isolation = use_os_isolation
         self._sems: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+        self._nproc_base: int | None = None
+        self._nproc_at = 0.0
 
     @property
     def capabilities(self) -> set[str]:
@@ -284,6 +286,28 @@ class LocalSandbox:
         if loop not in self._sems:
             self._sems[loop] = asyncio.Semaphore(self.max_concurrency)
         return self._sems[loop]
+
+    def _nproc_cap(self, limits: ExecLimits) -> int | None:
+        """RLIMIT_NPROC counts every process (on Linux, thread) of the user, so a cap of
+        "current count + max_procs" per run makes concurrent sandboxes compete for one
+        small headroom and healthy code fails to spawn (seen in the M5 benchmark: 77%
+        reference pass rate at 10 slots vs 100% at 1). Instead the cap is a baseline
+        count taken outside the sandbox's own runs, plus max_procs for every concurrency
+        slot. A fork bomb is still bounded, at the cost of being able to use idle slots'
+        headroom. The baseline is refreshed at most every 10 s (one ``ps`` per refresh
+        on macOS instead of one per run)."""
+        if "process_limit" not in self.capabilities:
+            return None
+        now = time.monotonic()
+        if self._nproc_base is None or now - self._nproc_at > 10.0:
+            n = _count_user_processes()
+            if n is None:
+                return None
+            # processes our own running sandboxes hold are not part of the baseline
+            in_use = self.max_concurrency - self._sem()._value
+            base = max(0, n - in_use * limits.max_procs) if self._nproc_base is not None else n
+            self._nproc_base, self._nproc_at = base, now
+        return self._nproc_base + limits.max_procs * self.max_concurrency
 
     def _wrap(self, cmd: list[str], workdir: str, limits: ExecLimits) -> list[str]:
         caps = self.capabilities
@@ -306,10 +330,7 @@ class LocalSandbox:
 
     async def _run_in(self, workdir: str, cmd: list[str], limits: ExecLimits,
                       stdin: str | None) -> ExecResult:
-        nproc = None
-        if "process_limit" in self.capabilities:
-            n = _count_user_processes()
-            nproc = None if n is None else n + limits.max_procs
+        nproc = self._nproc_cap(limits)
         argv = self._wrap(cmd, workdir, limits)
         t0 = time.monotonic()
         try:
@@ -344,6 +365,11 @@ class LocalSandbox:
             await asyncio.wait_for(proc.wait(), timeout=limits.wall_s)
         except TimeoutError:
             timed_out = True
+        except asyncio.CancelledError:  # caller gave up: never leave the tree running
+            _kill_group(pgid)
+            for t in readers:
+                t.cancel()
+            raise
         # Always kill the group: the main process may have exited and left children.
         await asyncio.to_thread(_kill_group, pgid)
         if timed_out:

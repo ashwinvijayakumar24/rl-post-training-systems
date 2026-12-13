@@ -88,6 +88,9 @@ class Controller:
         self._tasks.discard(task)
         if not task.cancelled() and task.exception() is not None and self.error is None:
             self.error = task.exception()  # surfaced by the trainer loop; never swallowed
+            import traceback
+
+            traceback.print_exception(self.error)  # visible in the job log right away
             self._stop = True
             self._wake.set()
 

@@ -80,7 +80,7 @@ async def bench_full(model, engine: HTTPEngine, reps: int, packed: bool, buffer_
     for rep in range(reps + 1):
         torch.cuda.synchronize()
         t0 = time.perf_counter()
-        tensors = [(n, p.detach().to(torch.bfloat16)) for n, p in model.named_parameters()]
+        tensors = full_weights.serving_tensors(model)  # includes the tied LM head
         torch.cuda.synchronize()
         convert_s = time.perf_counter() - t0
         r = await full_weights.push([engine], group, tensors, version=rep + 1)

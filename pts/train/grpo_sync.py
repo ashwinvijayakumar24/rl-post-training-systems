@@ -58,6 +58,9 @@ DEFAULTS: dict = {
 }
 
 
+from pts.sync.full_weights import add_tied_head, is_tied  # noqa: E402
+
+
 def make_lr_schedule(opt, kind: str, max_steps: int):
     """``linear``: lr * (1 - t / max_steps) for update t = 0, 1, ...; the same as
     transformers' ``get_linear_schedule_with_warmup`` with no warm-up, which TRL uses by
@@ -149,7 +152,8 @@ def main(argv: list[str] | None = None) -> None:
             metrics["lr"] = opt.param_groups[0]["lr"]
             sched.step()
         with timer.span("weight_sync"):
-            sync = engine.push_weights_per_tensor(model.named_parameters(), version=step)
+            sync = engine.push_weights_per_tensor(
+                add_tied_head(list(model.named_parameters()), is_tied(model)), version=step)
         rec = timer.end_step()
         metrics.update(sync_tensors=sync["tensors"], sync_bytes=sync["bytes"],
                        elapsed_s=time.perf_counter() - t_start)

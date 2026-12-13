@@ -90,6 +90,32 @@ async def push(engines: list, group: dict, named_tensors: list, version: int, pa
             "bytes": sum(t.numel() * t.element_size() for _, t in named_tensors)}
 
 
+def add_tied_head(tensors: list, tied: bool) -> list:
+    """Append ``lm_head.weight`` (= the input embedding) when the model ties them.
+
+    Llama 3.2 ties its output layer to the input embedding, so HF's named_parameters()
+    lists only ``model.embed_tokens.weight``. vLLM's layerwise reload treats the LM head
+    as its own layer: receiving nothing for it, it puts the OLD head back as a fallback
+    ("ParallelLMHead: Failed to load weights" in the server log). The server then serves
+    new embeddings with the old output layer. Measured: after a push the log-prob gap was
+    0.069 against 0.011 for a server loaded from disk with the same weights
+    (results/m2_sync). Sending the head explicitly restores the tie."""
+    names = {n for n, _ in tensors}
+    if tied and "lm_head.weight" not in names:
+        emb = dict(tensors).get("model.embed_tokens.weight")
+        if emb is None:
+            raise ValueError("tied embeddings but no model.embed_tokens.weight to send as lm_head")
+        tensors = [*tensors, ("lm_head.weight", emb)]
+    return tensors
+
+
+def is_tied(model) -> bool:
+    cfg = getattr(model, "config", None)
+    return bool(getattr(cfg, "tie_word_embeddings", False))
+
+
 def serving_tensors(model) -> list:
-    """bf16 copies of the trainer's parameters, named as vLLM expects (HF names)."""
-    return [(n, p.detach().to(torch.bfloat16)) for n, p in model.named_parameters()]
+    """bf16 copies of the trainer's parameters, named as vLLM expects (HF names),
+    including the tied LM head (see ``add_tied_head``)."""
+    return add_tied_head([(n, p.detach().to(torch.bfloat16)) for n, p in model.named_parameters()],
+                         is_tied(model))

@@ -297,6 +297,7 @@ async def _load_for_eval(name, ckpt_dir, engines, model, lora, sync_group, base_
     else:
         sd = torch.load(ckpt_dir / name / "weights.pt")
         tensors = [(n, t.to("cuda")) for n, t in sd.items()]
+    tensors = full_weights.add_tied_head(tensors, full_weights.is_tied(model))
     await full_weights.push(engines, sync_group, tensors, version=-1)
     await asyncio.gather(*(e.reset_prefix_cache() for e in engines))
 

@@ -1,0 +1,36 @@
+[project]
+name = "pts"
+version = "0.1.0"
+description = "RL post-training systems: async GRPO rollouts with LoRA weight sync, and agentic code RL"
+requires-python = ">=3.12"
+dependencies = ["numpy>=1.26", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+# On PACE, torch and vllm come from the cu129 wheels in the `grpo` env (DECISIONS.md).
+train = [
+    "torch==2.13.0",
+    "transformers==5.17.0",
+    "peft==0.21.2",
+    "safetensors",
+    "datasets==5.0.1",
+    "accelerate==1.15.0",
+    "trl==1.14.2",
+]
+analysis = ["matplotlib>=3.8"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["pts*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "slow: needs a real model download or minutes of CPU",
+    "gpu: needs CUDA",
+]

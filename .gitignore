@@ -13,3 +13,4 @@ results/**/*.log
 
 # Private working notes: kept locally, never committed
 private/
+.venv/

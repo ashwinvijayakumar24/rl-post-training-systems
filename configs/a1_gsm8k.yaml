@@ -16,6 +16,6 @@ loss:
   correction: seq_mis     # TRL's default vLLM correction: sequence mask, ratio <= 3
   seq_high: 3.0
 rollout:
-  gpu_memory_utilization: 0.3
+  gpu_memory_utilization: 0.15  # same as the TRL reference (baseline.yaml)
 eval:
   every: 50

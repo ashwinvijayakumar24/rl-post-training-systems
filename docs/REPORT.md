@@ -73,6 +73,12 @@ restores any layer that receives no tensors. Fixed by sending the tied head expl
 
 Median of 10 pushes. Source: `results/m2_sync/` (summary: `results/m2_sync/summary.md`).
 
+**Caveat: these full-weight timings predate the tied-head fix.** `pts/analysis/m2_sync.py`
+flags every full-weight mode: after a push, the engine's log-prob gap was 5–8× that of a
+fresh server, while adapter pushes matched (0.7–1.2×). The fixed push also sends the
+output layer (+0.79 GB for 3B), so these times will rise. They are replaced by the
+`results/m2_sync_v2/` rerun (`scripts/run_m2.sh`).
+
 | GPU | Model | Per-tensor | Packed (1 GB buckets) | LoRA r16 adapter |
 |---|---|---|---|---|
 | H100/H200 | 3B | 217–221 ms | 62–63 ms | 71–73 ms |

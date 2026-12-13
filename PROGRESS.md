@@ -32,6 +32,24 @@ reported in the README or write-up may come from anywhere else.
   of memory on a 48 GB L40S because fp32 logits over Llama's 128K vocabulary are 4.2 GB
   per 8K tokens (job 17081535).
 
+- 2026-12-13: **M1 done-when met.** 100-step GSM8K runs, Llama 3.2 1B, one L40S each,
+  3 seeds per arm, same TRL-default settings (D10). `results/m1/l40s/summary.md`:
+
+  | arm | held-out strict (200) | training reward, last 20 steps | median step |
+  |---|---|---|---|
+  | A0 TRL 1.14.2 | 56.2% ± 1.0 | 0.697 ± 0.033 | 3.83 s |
+  | A1 our loop | 53.0% ± 2.5 | 0.736 ± 0.004 | 3.18 s |
+
+  A1 - A0 held-out strict, paired bootstrap over 200 problems with the 3 seeds pooled:
+  -3.2 points [-6.7, +0.3]. The interval contains 0, and the training-reward gap (+0.039)
+  is inside the seed range (0.075), so the pre-registered "overlap within seed noise"
+  holds. The point estimate leans toward TRL, so this is "no detectable difference at
+  3 seeds", not "identical". A1 is 17% faster per step, mainly because it skips TRL's
+  extra old-log-prob forward pass (ratio is 1 with one optimizer step per batch).
+  Base model: 6% strict (most answers are correct but unformatted: 49.5% lenient).
+- 2026-12-13: ablation kept from the first A1 seeds (grpo loss, constant LR):
+  53.5% and 55.0% strict (`results/m1/l40s/a1_grpo_constlr/`).
+
 ## M2: weight sync
 
 - 2026-12-12: vLLM 0.30 already has the native weight-transfer API the plan was unsure
@@ -42,6 +60,34 @@ reported in the README or write-up may come from anywhere else.
   of Llama 1B = 0.118 s. After a push, the server's behavior log-probs and the trainer's
   agree (mean gap 0.021, bf16 numerics) and unpacked and packed pushes give identical
   gaps, so both deliver the same weights (job 17081520).
+
+- 2026-12-13: **bug found by the ground-truth check, then fixed.** After a full-weight push
+  over NCCL, the server's log-probs still differed from the trainer's by 0.05-0.08, while
+  a server started from disk with the same weights differed by only 0.007-0.013, on every
+  GPU type and both model sizes. Cause: Llama 3.2 ties the output layer to the input
+  embedding; the trainer sends only the embedding; vLLM's layerwise reload received
+  nothing for the LM head and restored the OLD head. The servers were sampling from new
+  embeddings with a stale output layer. Fix: send `lm_head.weight` explicitly
+  (`pts/sync/full_weights.add_tied_head`). Without the from-disk comparison this would
+  have looked like bf16 noise and silently corrupted every async arm. The colocated A1
+  path loads weights differently and was not affected (sampler KL ~4e-4 throughout).
+- 2026-12-13: push times, 10 reps, median (`results/m2_sync/`; correctness rerun pending):
+
+  | GPU | model | unpacked | packed 64 MB | packed 1 GB | LoRA r16 adapter |
+  |---|---|---|---|---|---|
+  | H100 | 1B | 99 ms | 50 ms | 37 ms | 38 ms |
+  | H100 | 3B | 221 ms | 101 ms | 62 ms | 71 ms |
+  | H200 | 1B | 110 ms | 50 ms | 36 ms | 38 ms |
+  | H200 | 3B | 217 ms | 104 ms | 63 ms | 73 ms |
+  | L40S | 1B | 116 ms | 120 ms | 128 ms | 40 ms |
+  | L40S | 3B | 297 ms | 308 ms | 319 ms | 78 ms |
+
+  On H100/H200, packing into 1 GB buffers is 2.7-3.5x faster than one broadcast per
+  tensor. On L40S, packing does not help (it is slightly slower): those GPUs have no
+  NVLink, so the transfer is bound by PCIe bandwidth rather than per-call overhead. A
+  full 3B push costs about 62 ms on H100, under 0.1% of a ~85 s training step, so the
+  sync method is not the bottleneck at this scale; LoRA's advantage is size (22-49 MB
+  vs 2.5-6.4 GB), not time, until the link is slow.
 
 ## Infrastructure notes
 

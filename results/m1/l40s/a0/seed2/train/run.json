@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "started_unix": 1797143424.1052437,
+  "config": {
+    "experiment": "baseline",
+    "model": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/Llama-3.2-1B-Instruct",
+    "dtype": "bfloat16",
+    "seed": 2,
+    "data": {
+      "split": "train",
+      "limit": null
+    },
+    "lora": {
+      "enabled": false,
+      "r": 16,
+      "alpha": 32,
+      "dropout": 0.0,
+      "target_modules": "all-linear"
+    },
+    "grpo": {
+      "prompts_per_step": 8,
+      "num_generations": 8,
+      "micro_batch": 8,
+      "max_completion_length": 256,
+      "temperature": 1.0,
+      "learning_rate": 1e-06,
+      "max_steps": 100,
+      "beta": 0.0,
+      "gradient_checkpointing": false
+    },
+    "rollout": {
+      "backend": "vllm",
+      "gpu_memory_utilization": 0.15,
+      "sleep_mode": false,
+      "sync_every": 1,
+      "max_model_len": 4096
+    },
+    "save_final_to": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/rl-post-training-systems/results/m1/l40s/a0/seed2/final",
+    "timing": {
+      "enabled": true,
+      "record_events": true,
+      "nvml_interval_s": 0.05,
+      "profile_steps": null
+    }
+  },
+  "config_hash": "5119c4b759ab54b6",
+  "git": {
+    "sha": "173c287d58b525779078538281c8509fd8d837cc",
+    "dirty": false
+  },
+  "env": {
+    "hostname": "atl1-1-01-002-4-0.pace.gatech.edu",
+    "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "python": "3.12.15",
+    "slurm": {
+      "SLURM_JOB_ID": "17082628",
+      "SLURM_JOB_PARTITION": "gpu-l40s",
+      "SLURM_JOB_QOS": "embers",
+      "SLURM_JOB_NODELIST": "atl1-1-01-002-4-0"
+    },
+    "gpus": [
+      {
+        "name": "NVIDIA L40S",
+        "memory_total": "46068 MiB",
+        "driver_version": "615.71.09",
+        "max_sm_clock": "2520 MHz"
+      }
+    ],
+    "libraries": {
+      "torch": "2.13.0+cu129",
+      "vllm": "0.30.0+cu129",
+      "trl": "1.14.2",
+      "transformers": "5.17.0",
+      "accelerate": "1.15.0",
+      "peft": "0.21.2",
+      "datasets": "5.0.1",
+      "flashinfer-python": "0.6.18.post1",
+      "torch_cuda": "12.9",
+      "cudnn": 92000
+    }
+  },
+  "experiment": "baseline",
+  "finished_unix": 1797143824.304649,
+  "status": "completed",
+  "setup_s": 20.56536286510527,
+  "train_s": 379.41894564498216,
+  "device": "cuda",
+  "cuda_max_memory_allocated": 39478870016
+}

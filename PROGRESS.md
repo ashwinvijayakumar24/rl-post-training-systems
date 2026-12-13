@@ -89,6 +89,21 @@ reported in the README or write-up may come from anywhere else.
   sync method is not the bottleneck at this scale; LoRA's advantage is size (22-49 MB
   vs 2.5-6.4 GB), not time, until the link is slow.
 
+**The tied-head fix was not the cause; stale prefix-cache KV is (2026-12-13).** The
+confirmation run (job 17097873, 2x H100, 1B, `results/m2_sync_fixed/h100/1b/`) still gave
+a post-push gap of 0.069 for both unpacked and packed pushes against 0.011 for a fresh
+server; adapter pushes were fine (0.013). The benchmark measures the same prompt before
+and after the push, and vLLM's prefix cache keys KV blocks by token ids only, so the
+post-push measurement reused prompt KV computed by the old weights. Adapter requests
+are cached separately (the adapter name is part of the key), which is why they passed.
+The same flaw was in the trainer's HTTP path: it never invalidated the cache after a
+push, so every A2/async run would have sampled from a mix of two policies on shared
+prompt prefixes. The colocated A1 path calls `reset_prefix_cache()` after each load,
+so M1 is unaffected. Fix: every request carries `cache_salt = "<adapter or policy>@v<version>"`
+(`HTTPEngine.cache_salt`), which separates each version's cache even while older
+requests still run. `m2_sync` now also records `gap_after_push_stale_cache`, measured
+with the old version's salt, to confirm the diagnosis on the next run.
+
 ## M3: async trainer smoke tests
 
 **Full-weight async, k=1, passed (2026-12-13, job 17103046, 2x H200, Llama 3.2 1B).** Four

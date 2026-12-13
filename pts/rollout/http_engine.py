@@ -69,6 +69,18 @@ class HTTPEngine:
             await self._session.close()
 
     # ---- generation -------------------------------------------------------------
+    def cache_salt(self, version: int) -> str:
+        """Per-version prefix-cache namespace.
+
+        vLLM's prefix cache keys blocks by token ids only, so after a full-weight push a
+        new request would reuse KV computed by the OLD weights for any prompt prefix it
+        has seen (and sample, and report log-probs, from a mix of two policies). A
+        version-specific ``cache_salt`` keeps each policy version's cache separate, even
+        while requests from the old version are still running (``/reset_prefix_cache``
+        cannot free blocks that running requests hold). Found by the M2 correctness
+        check, 2026-12-13 (PROGRESS.md)."""
+        return f"{self.adapter or 'policy'}@v{version}"
+
     def prompt_ids(self, row: dict) -> list[int]:
         return self.tokenizer.apply_chat_template(row["prompt"], add_generation_prompt=True, tokenize=True,
                                                   return_dict=False)
@@ -78,12 +90,12 @@ class HTTPEngine:
         """``n`` completions of one prompt (one GRPO group), tagged with the engine's
         weight version at submission time."""
         ids = row.get("_prompt_ids") or self.prompt_ids(row)
+        version = self.version
         payload = {"model": self.adapter or "policy", "prompt": ids, "n": n, "temperature": temperature,
                    "top_p": 1.0, "max_tokens": max_tokens, "logprobs": 0, "return_token_ids": True,
-                   "return_tokens_as_token_ids": True}
+                   "return_tokens_as_token_ids": True, "cache_salt": self.cache_salt(version)}
         if seed is not None:
             payload["seed"] = seed
-        version = self.version
         async with self._sem:
             t0 = time.perf_counter()
             res = await self.post("/v1/completions", payload)
@@ -112,15 +124,15 @@ class HTTPEngine:
         a few characters past the tag (Llama has a single ``/>\\n\\n`` token, for
         example). ``token_ids`` keep that whole token: they are exactly what was sampled.
         """
+        version = self.version
         payload = {"model": self.adapter or "policy", "prompt": list(ids), "n": n, "temperature": temperature,
                    "top_p": 1.0, "max_tokens": max_tokens, "logprobs": 0, "return_token_ids": True,
-                   "return_tokens_as_token_ids": True}
+                   "return_tokens_as_token_ids": True, "cache_salt": self.cache_salt(version)}
         if stop:
             payload["stop"] = list(stop)
             payload["include_stop_str_in_output"] = True
         if seed is not None:
             payload["seed"] = seed
-        version = self.version
         async with self._sem:
             t0 = time.perf_counter()
             res = await self.post("/v1/completions", payload)
@@ -134,7 +146,7 @@ class HTTPEngine:
     async def greedy(self, rows: list[dict], max_tokens: int) -> list[str]:
         async def one(row):
             payload = {"model": self.adapter or "policy", "prompt": self.prompt_ids(row), "temperature": 0.0,
-                       "max_tokens": max_tokens}
+                       "max_tokens": max_tokens, "cache_salt": self.cache_salt(self.version)}
             async with self._sem:
                 return (await self.post("/v1/completions", payload))["choices"][0]["text"]
 

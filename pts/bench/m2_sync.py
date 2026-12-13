@@ -90,6 +90,15 @@ async def bench_full(model, engine: HTTPEngine, reps: int, packed: bool, buffer_
         del tensors
     out["gap_after_push"] = await logprob_gap(engine, model)
     out["gap_before_push"] = gap_before
+    # Diagnostic for the stale-prefix-cache bug: reuse the pre-push version's cache
+    # namespace, so the prompt's KV computed by the OLD weights is hit again. A gap here
+    # well above gap_after_push means stale cached KV, not the weight push, was the error.
+    v = engine.version
+    engine.version = 0
+    try:
+        out["gap_after_push_stale_cache"] = await logprob_gap(engine, model)
+    finally:
+        engine.version = v
     return out
 
 

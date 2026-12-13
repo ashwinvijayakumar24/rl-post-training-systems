@@ -73,3 +73,10 @@ reported in the README or write-up may come from anywhere else.
   with a -0.1 malformed-action penalty. Static reward-hacking detectors in
   `pts/eval/hacking_checks.py` (AST-based: exit calls, test-file access, harness
   patching, introspection, hard-coded outputs) plus public/hidden gap and canary checks.
+- 2026-12-13: code dataset frozen in `data/code/` (manifest has revisions, sha256, drop
+  counts). Train 7,309 and in-distribution eval 200 from KodCode-Light-RL-10K (rev
+  dcf78a8), out-of-distribution eval 239 from MBPP sanitized test (rev 4bb6404). Only
+  `assert f(<literals>) == <literal>` tests are kept, >= 3 per problem, >= 2 hidden.
+  Every kept problem's reference solution passes all its tests through the real grader
+  and sandbox (7,765 graded in 367 s; 16 KodCode and 1 MBPP references failed their own
+  tests and were dropped). Base-model pass-rate filtering (10-70%) is still to do on GPU.

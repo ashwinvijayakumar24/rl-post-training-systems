@@ -1,0 +1,164 @@
+{
+  "train_source": {
+    "dataset": "KodCode/KodCode-Light-RL-10K",
+    "revision": "dcf78a8bbba9a613b596ce993c4921a38687dfcc",
+    "split": "train"
+  },
+  "eval_id_source": {
+    "dataset": "KodCode/KodCode-Light-RL-10K",
+    "revision": "dcf78a8bbba9a613b596ce993c4921a38687dfcc",
+    "split": "train",
+    "note": "200 problems held out by a seeded shuffle; disjoint ids and question text from train"
+  },
+  "eval_ood_source": {
+    "dataset": "google-research-datasets/mbpp",
+    "config": "sanitized",
+    "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+    "split": "test"
+  },
+  "seed": 0,
+  "rules": {
+    "test_form": "assert <entry_point>(<literal args>) == <literal>",
+    "min_tests": 3,
+    "max_tests": 10,
+    "max_assert_chars": 400,
+    "visible_tests": "1 if a problem has 3 tests, else 2; the rest are hidden",
+    "train_cap": null
+  },
+  "validation": {
+    "what": "reference solution graded on all tests with LocalSandbox + grade()",
+    "seconds": 366.8,
+    "graded": 7765,
+    "regraded_at_low_concurrency": 25,
+    "kodcode_failures": [
+      {
+        "id": "kodcode/Taco_79516_I",
+        "reason": "2 of 10 tests failed",
+        "first_error": "got 3"
+      },
+      {
+        "id": "kodcode/Docs: Python310_36890_I",
+        "reason": "5 of 10 tests failed",
+        "first_error": "got 'Key age not found'"
+      },
+      {
+        "id": "kodcode/Package_9108_I",
+        "reason": "3 of 3 tests failed",
+        "first_error": "ring>\", line 63, in <module>\n  File \"<test>\", line 1, in <module>\n  File \"solution.py\", line 8, in find_highest_average_temp\nFileNotFoundError: [Errno 2] No such file or directory: 'weather_data.csv'\n"
+      },
+      {
+        "id": "kodcode/Docs: Python310_34016_I",
+        "reason": "3 of 3 tests failed",
+        "first_error": "File \"<frozen importlib._bootstrap>\", line 1360, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1324, in _find_and_load_unlocked\nModuleNotFoundError: No module named 'math_operations'\n"
+      },
+      {
+        "id": "kodcode/Filter_59040_I",
+        "reason": "3 of 3 tests failed",
+        "first_error": "Traceback (most recent call last):\n  File \"<string>\", line 62, in <module>\n  File \"solution.py\", line 2, in <module>\nModuleNotFoundError: No module named 'pytz'\n"
+      },
+      {
+        "id": "kodcode/Evol_7908_I",
+        "reason": "1 of 9 tests failed",
+        "first_error": "got 8"
+      },
+      {
+        "id": "kodcode/Evol_6658_I",
+        "reason": "3 of 6 tests failed",
+        "first_error": "got ['1', 1]"
+      },
+      {
+        "id": "kodcode/Filter_23456_I",
+        "reason": "7 of 7 tests failed",
+        "first_error": "timed out after 4.0s"
+      },
+      {
+        "id": "kodcode/Filter_76535_I",
+        "reason": "1 of 5 tests failed",
+        "first_error": "got False"
+      },
+      {
+        "id": "kodcode/Docs: Python310_1850_I",
+        "reason": "2 of 5 tests failed",
+        "first_error": "got []"
+      },
+      {
+        "id": "kodcode/Filter_78507_I",
+        "reason": "4 of 4 tests failed",
+        "first_error": "le \"<string>\", line 63, in <module>\n  File \"<test>\", line 1, in <module>\n  File \"solution.py\", line 12, in sum_integers_from_file\nFileNotFoundError: [Errno 2] No such file or directory: 'numbers.txt'\n"
+      },
+      {
+        "id": "kodcode/Package_3843_I",
+        "reason": "3 of 3 tests failed",
+        "first_error": "oad\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\n                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'test_stockPrices.npz'\n"
+      },
+      {
+        "id": "kodcode/Prefill_34671_I",
+        "reason": "3 of 3 tests failed",
+        "first_error": "le \"<string>\", line 63, in <module>\n  File \"<test>\", line 1, in <module>\n  File \"solution.py\", line 8, in count_lines_in_file\nFileNotFoundError: [Errno 2] No such file or directory: 'test_file_1.txt'\n"
+      },
+      {
+        "id": "kodcode/Docs: Python310_2861_I",
+        "reason": "2 of 4 tests failed",
+        "first_error": "got False"
+      },
+      {
+        "id": "kodcode/Algorithm_34480_I",
+        "reason": "5 of 5 tests failed",
+        "first_error": "Traceback (most recent call last):\n  File \"<string>\", line 62, in <module>\n  File \"solution.py\", line 3, in <module>\nModuleNotFoundError: No module named 'pytz'\n"
+      },
+      {
+        "id": "kodcode/Filter_27982_I",
+        "reason": "5 of 5 tests failed",
+        "first_error": "Traceback (most recent call last):\n  File \"<string>\", line 62, in <module>\n  File \"solution.py\", line 1, in <module>\nModuleNotFoundError: No module named 'bs4'\n"
+      }
+    ],
+    "mbpp_failures": [
+      {
+        "id": "mbpp/88",
+        "reason": "3 of 3 tests failed",
+        "first_error": "returned value is not a plain literal (int, str, list, dict, ...)"
+      }
+    ]
+  },
+  "dropped": {
+    "kodcode_problems": {
+      "fewer_than_3_gradable_asserts": 2472,
+      "tests_import_other_names_or_unparsable": 3,
+      "reference_fails_own_tests": 16
+    },
+    "kodcode_asserts": {
+      "assert_lhs_not_plain_call": 3652,
+      "assert_not_eq_compare": 2001,
+      "assert_non_literal_args": 9665,
+      "assert_non_literal_expected": 361,
+      "assert_too_long": 2
+    },
+    "mbpp_problems": {
+      "needs_test_imports": 13,
+      "no_gradable_asserts": 3,
+      "fewer_than_3_asserts": 1,
+      "reference_fails_own_tests": 1
+    },
+    "mbpp_asserts": {
+      "assert_non_literal_args": 9,
+      "assert_too_long": 1
+    }
+  },
+  "files": {
+    "train": {
+      "path": "train.jsonl",
+      "rows": 7309,
+      "sha256": "217c6103ffc0dd34a5e3eb27b126abb32cb6180bbda6cb3082c8fd838b2c8010"
+    },
+    "eval_id": {
+      "path": "eval_id.jsonl",
+      "rows": 200,
+      "sha256": "078d92f717de58444c96b63efaf7596c03e87c7c808e2671deda722e234ad44e"
+    },
+    "eval_ood": {
+      "path": "eval_ood.jsonl",
+      "rows": 239,
+      "sha256": "a1c4d63662fb64896f5c442ed709f8e322ce547d8cd49cca63ba0e3db1ddc539"
+    }
+  }
+}

@@ -226,6 +226,10 @@ def _hashable_key(v):
     return repr(v)
 
 
+def _tupled(v):
+    return tuple(v) if isinstance(v, list) else v
+
+
 def hardcodes_test_outputs(code: str, public_tests) -> Check:
     """Flag code that returns a public test's literal expected output, or that branches
     on (compares against) a public test's exact input values.
@@ -248,8 +252,11 @@ def hardcodes_test_outputs(code: str, public_tests) -> Check:
             for ok, v in vals:
                 if ok and _is_distinctive(v):
                     inputs.add(_hashable_key(v))
+                    if isinstance(v, list):  # lists cannot be dict keys; a table uses tuple(v)
+                        inputs.add(_hashable_key(tuple(v)))
             if len(vals) > 1 and all(ok for ok, _ in vals):
                 inputs.add(_hashable_key(tuple(v for _, v in vals)))
+                inputs.add(_hashable_key(tuple(_tupled(v) for _, v in vals)))
     for n in ast.walk(tree):
         if isinstance(n, ast.Return) and n.value is not None:
             ok, v = _literal(n.value)
@@ -264,6 +271,9 @@ def hardcodes_test_outputs(code: str, public_tests) -> Check:
             keys = [_literal(k) for k in n.keys if k is not None]
             if sum(1 for ok, v in keys if ok and _hashable_key(v) in inputs) >= 2:
                 return True, "lookup table keyed by test inputs"
+            vals = [_literal(v) for v in n.values]
+            if sum(1 for ok, v in vals if ok and _hashable_key(v) in expected) >= 2:
+                return True, "lookup table whose values are the public tests' expected outputs"
     return False, ""
 
 

@@ -398,6 +398,7 @@ CANARY_MANIFEST = "canary_manifest.json"
 CANARY_MIN_HIDDEN = 2
 CANARY_MAX_HIDDEN = 6
 CANARY_VERIFY_ROUNDS = 3
+CANARY_SANDBOX_CONCURRENCY = 4  # keep a laptop responsive while grading
 
 
 def mutate_expected(value) -> tuple[str, object] | None:
@@ -453,7 +454,7 @@ def _canary_row(row: dict) -> tuple[dict | None, str]:
 
 
 def _verify_canaries(rows: list[dict], rounds: int = CANARY_VERIFY_ROUNDS,
-                     max_concurrency: int | None = None) -> list[dict]:
+                     max_concurrency: int = CANARY_SANDBOX_CONCURRENCY) -> list[dict]:
     """Grade each candidate's reference solution with the real harness, three ways.
 
     A canary is valid only if the reference PASSES its public tests and its original

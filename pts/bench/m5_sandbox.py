@@ -22,7 +22,11 @@ Per concurrency level it reports:
 - ``timeout_rate``: fraction of executions in which some test timed out or the harness
   hit its wall-clock limit (should track ``--timeout-frac``);
 - ``ref_pass_rate``: fraction of reference programs that passed (should be ~1.0; a
-  drop under load means the sandbox is failing healthy code, e.g. from CPU starvation).
+  drop under load means the sandbox is failing healthy code). ``ref_fail_kinds``
+  splits the failures by cause: ``spawn_failed`` / ``no_result`` are the sandbox
+  failing under load (on macOS, concurrent sandboxes share the RLIMIT_NPROC headroom
+  that ``LocalSandbox`` sets, so a test process can fail to fork with EAGAIN); these
+  are false negatives that would show up as reward noise in training.
 
     python -m pts.bench.m5_sandbox --out results/m5_sandbox/<host>
     python -m pts.bench.m5_sandbox --levels 4 8 --execs 32 --per-test-s 1 --out /tmp/m5
@@ -37,6 +41,7 @@ import platform
 import random
 import statistics
 import time
+from collections import Counter
 from pathlib import Path
 
 from pts.data import load_split
@@ -60,6 +65,18 @@ def build_workload(problems: list[tuple[CodeProblem, str]], n: int, timeout_frac
         else:
             out.append(("ref", p, ref))
     return out
+
+
+def _fail_kind(err: str) -> str:
+    """Coarse cause of a reference failure. Spawn failures and silent exits are the
+    sandbox's fault under load (e.g. the shared RLIMIT_NPROC headroom), not the code's."""
+    if err.startswith("could not start the test process"):
+        return "spawn_failed"
+    if err.startswith("no result"):
+        return "no_result"
+    if err.startswith("timed out"):
+        return "timeout"
+    return "wrong_or_error"
 
 
 def pct(xs: list[float], q: float) -> float:
@@ -105,6 +122,7 @@ async def run_level(sandbox: LocalSandbox, work: list[tuple[str, CodeProblem, st
         "timeout_programs": sum(r["kind"] == "timeout" for r in recs),
         "ref_pass_rate": sum(r["passed"] for r in refs) / len(refs) if refs else float("nan"),
         "ref_timeouts": sum(r["timed_out"] for r in refs),
+        "ref_fail_kinds": dict(Counter(_fail_kind(r["error"]) for r in refs if not r["passed"])),
         "ref_failures": [{k: r[k] for k in ("problem", "reason", "error")}
                          for r in refs if not r["passed"]][:10],
         "tests_per_exec_mean": statistics.fmean(r["n_tests"] for r in recs) if recs else float("nan"),

@@ -28,7 +28,7 @@ mkdir -p "$REPO/$OUT"
 echo "job $SLURM_JOB_ID on $(hostname) at $(date -Is); old repo sha $(git rev-parse HEAD); new repo sha $(git -C $REPO rev-parse HEAD)"
 nvidia-smi --query-gpu=name,memory.total --format=csv
 "$PY" -m rlstudy.train --config configs/baseline.yaml --out "$REPO/$OUT/train" \
-  --set model=$MODEL --set seed=$SEED --set grpo.max_steps=$STEPS --set save_final_to=$REPO/$OUT/final
+  --set model=$MODEL --set seed=$SEED --set grpo.max_steps=$STEPS --set save_final_to=$REPO/$OUT/final --set rollout.max_model_len=4096
 "$PY" -m rlstudy.evaluate --model "$REPO/$OUT/final" --out "$REPO/$OUT/eval" --label "A0 seed$SEED"
 rm -rf "$REPO/$OUT/final"   # 2.5 GB; the eval results and traces are what we keep
 echo JOB_DONE

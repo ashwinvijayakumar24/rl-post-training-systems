@@ -2,10 +2,11 @@
 # Run one Python module in this repo on a PACE GPU node, with the environment every job
 # needs. Override resources on the sbatch command line, e.g.
 #   sbatch --gres=gpu:2 --time=02:00:00 scripts/slurm/job.sbatch pts.bench.m0_pilot --model 1b
-# Defaults: inferno (not preemptible), H100 only, so numbers never mix GPU types.
+# Defaults: embers (free; never inferno, which draws on the shared group allocation:
+# DECISIONS.md D11), H100 only, so numbers never mix GPU types.
 #SBATCH --job-name=pts
 #SBATCH --account=paceship-simpliearn
-#SBATCH --qos=inferno
+#SBATCH --qos=embers
 #SBATCH --partition=gpu-h100
 #SBATCH --gres=gpu:1
 #SBATCH --nodes=1

@@ -5,7 +5,7 @@
 #   sbatch scripts/slurm/a0_trl.sbatch results/m1/a0/seed0 0 100
 #SBATCH --job-name=a0trl
 #SBATCH --account=paceship-simpliearn
-#SBATCH --qos=inferno
+#SBATCH --qos=embers
 #SBATCH --partition=gpu-h100
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8

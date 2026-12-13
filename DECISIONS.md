@@ -76,3 +76,12 @@ reward scaling, sequence-level masked importance correction, fp32 weights with b
 autocast. The first A1 seeds used `grpo` loss with a constant LR; they are kept as the
 variant `a1_grpo_constlr` (an ablation, not the M1 comparison). A1 now uses `dapo` and the
 linear schedule (`make_lr_schedule`, checked equal to transformers' schedule).
+
+## D11. All jobs run on the free `embers` QOS, never `inferno`
+`paceship-simpliearn` is a shared group allocation (19 members); its billing limit is set
+only at the account level, so `inferno` time for this personal project would come out of
+the group's pool. `embers` has usage factor 0. Cost of this choice: low priority, an
+8-hour wall limit, and preemption, handled with checkpoint/resume and by packing short
+runs into one job. Audit on 2026-12-13: 82 jobs ran on embers; one early debug job ran
+73 s on inferno by a script default (1.2 H100-minutes, ~0.002% of the allocation), two
+more were cancelled before starting. Both scripts now default to embers.

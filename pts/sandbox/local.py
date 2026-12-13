@@ -1,0 +1,369 @@
+"""A local, process-level sandbox: good enough for research, weaker than a container.
+
+Every call gets a fresh temporary working directory, a clean environment, resource
+limits set in the child before ``exec``, a wall-clock kill of the whole process
+group, and output capped at a byte budget. Concurrency is bounded by a semaphore sized
+to the CPU count, so many concurrent episodes queue instead of oversubscribing cores.
+
+What each protection does, and where it holds (``LocalSandbox.capabilities`` reports
+what the current machine actually enforces; it is probed, not assumed):
+
+=====================  ===========================================  =================
+protection             Linux                                        macOS
+=====================  ===========================================  =================
+wall-clock timeout     SIGKILL to the process group                 same
+CPU time               RLIMIT_CPU (SIGXCPU, then SIGKILL)            same
+memory                 RLIMIT_AS (allocation fails -> MemoryError)  NOT enforced:
+                                                                    setrlimit(AS)
+                                                                    is rejected
+file size              RLIMIT_FSIZE (write fails with EFBIG)        same
+process count          RLIMIT_NPROC (counts threads)                same (processes)
+open files             RLIMIT_NOFILE                                same
+core dumps             RLIMIT_CORE = 0                              same
+clean environment      only PATH/LANG/HOME/TMPDIR + dead proxies    same
+network                ``unshare --user --net`` if unprivileged     ``sandbox-exec``
+                       user namespaces are allowed, else NONE       deny network*
+writes outside workdir NOT prevented (needs namespaces/Landlock)    ``sandbox-exec``
+                                                                    deny file-write*
+reads of $HOME, repo   NOT prevented                                ``sandbox-exec``
+                                                                    deny file-read-data
+=====================  ===========================================  =================
+
+Known gaps, stated plainly so nobody over-trusts this:
+
+- RLIMIT_NPROC counts *all* processes of the real user, not just this sandbox's. We
+  set it to (the user's current process count + ``max_procs``), so concurrent
+  sandboxes share that headroom, and the bound is approximate.
+- A process that calls ``setsid()`` leaves the process group and survives the group
+  kill. RLIMIT_CPU still ends it if it spins; a sleeping one lingers until it exits.
+  Real tree tracking needs cgroups or a container.
+- Without ``sandbox-exec`` or a network namespace, network is blocked only for code
+  that honours the proxy variables (urllib, requests). Raw sockets still work, so the
+  capability ``no_network`` is absent and callers must treat network as open.
+- No filesystem isolation on Linux: the code can read and write anything the user can.
+  The grading harness is designed so this cannot fake a pass (hidden tests never touch
+  the disk), but it can still damage files. Run training as a dedicated user, or inside
+  Apptainer, when that matters.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import resource
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import weakref
+from functools import lru_cache
+from pathlib import Path
+
+from pts.sandbox.base import ExecLimits, ExecResult
+
+MB = 1024 * 1024
+DEAD_PROXY = "http://127.0.0.1:9"  # discard port: connections are refused immediately
+_READ_CHUNK = 65536
+_DRAIN_AFTER_EXIT_S = 1.0
+
+
+# ---------------------------------------------------------------- probing (cached)
+
+def _run_probe(argv: list[str], preexec=None) -> bool:
+    try:
+        r = subprocess.run(argv, preexec_fn=preexec, capture_output=True, timeout=10)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+@lru_cache(maxsize=1)
+def probe_capabilities() -> frozenset[str]:
+    """Check, by trying them in a throwaway child, which protections this OS enforces."""
+    caps = {"wall_timeout", "clean_env", "fresh_workdir", "output_cap"}
+
+    def try_limit(res: int, value: int):
+        def pre():
+            resource.setrlimit(res, (value, value))
+        return pre
+
+    py = [sys.executable, "-c", "pass"]
+    if _run_probe(py, try_limit(resource.RLIMIT_CPU, 30)):
+        caps.add("cpu_limit")
+    if _run_probe(py, try_limit(resource.RLIMIT_AS, 4096 * MB)):
+        caps.add("memory_limit")
+    if _run_probe(py, try_limit(resource.RLIMIT_FSIZE, 64 * MB)):
+        caps.add("file_size_limit")
+    n = _count_user_processes()
+    if n is not None and _run_probe(py, try_limit(resource.RLIMIT_NPROC, n + 64)):
+        caps.add("process_limit")
+    if sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists():
+        prof = _seatbelt_profile(os.path.realpath(tempfile.gettempdir()))
+        if _run_probe(["/usr/bin/sandbox-exec", "-p", prof, *py]):
+            caps |= {"no_network", "fs_write_isolation", "home_read_isolation"}
+    elif sys.platform.startswith("linux") and shutil.which("unshare"):
+        if _run_probe(_unshare_prefix() + ["true"]):
+            caps.add("no_network")
+    return frozenset(caps)
+
+
+def _count_user_processes() -> int | None:
+    """What RLIMIT_NPROC counts for our real uid: on Linux every thread (task), on
+    macOS every process. Undercounting would make the cap fail all spawns."""
+    uid = os.getuid()
+    if sys.platform.startswith("linux"):
+        n = 0
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                try:
+                    if os.stat(f"/proc/{d}").st_uid == uid:
+                        n += len(os.listdir(f"/proc/{d}/task"))
+                except OSError:
+                    pass
+        return n
+    try:
+        out = subprocess.run(["ps", "-U", str(uid), "-o", "pid="], capture_output=True,
+                             text=True, timeout=5).stdout
+        return len(out.split())
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _unshare_prefix() -> list[str]:
+    # A new user namespace lets an unprivileged user create a network namespace,
+    # which starts with only a down loopback interface: no route anywhere.
+    return ["unshare", "--user", "--map-root-user", "--net", "--"]
+
+
+def _seatbelt_profile(workdir: str) -> str:
+    """macOS sandbox-exec profile: no network, writes only inside workdir, and no reads
+    of file contents under $HOME or this repository (which may hold a .env with keys).
+
+    Later rules win in Seatbelt, so the allows after the denies carve out exceptions.
+    The Python install may live under $HOME (uv puts it there) and the venv lives in the
+    repo, so their directories are re-allowed. Only ``file-read-data`` is denied:
+    denying metadata too stops dyld from following the interpreter's symlinks.
+    """
+    home = os.path.realpath(os.path.expanduser("~"))
+    repo = os.path.realpath(Path(__file__).resolve().parents[2])
+    py_dirs = {os.path.realpath(p) for p in (sys.prefix, sys.base_prefix, sys.exec_prefix)}
+    py_dirs.add(os.path.dirname(os.path.realpath(sys.executable)))
+    allow_read = " ".join(f'(subpath "{_q(p)}")' for p in sorted(py_dirs | {workdir}))
+    return (
+        "(version 1)(allow default)"
+        "(deny network*)"
+        f'(deny file-read-data (subpath "{_q(home)}") (subpath "{_q(repo)}"))'
+        f"(allow file-read-data {allow_read})"
+        '(deny file-write* (subpath "/"))'
+        f'(allow file-write* (subpath "{_q(workdir)}") (literal "/dev/null"))'
+    )
+
+
+def _q(path: str) -> str:
+    return path.replace("\\", "\\\\").replace('"', '\\"')
+
+
+# ---------------------------------------------------------------- child setup
+
+def clean_env(workdir: str, network: bool) -> dict[str, str]:
+    """A minimal environment: nothing from the parent, so no API keys or tokens leak."""
+    env = {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "HOME": workdir,
+        "TMPDIR": workdir,
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONUNBUFFERED": "1",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+    }
+    if not network:
+        # Only stops proxy-aware clients; see the module docstring.
+        for k in ("http_proxy", "https_proxy", "ftp_proxy", "all_proxy"):
+            env[k] = env[k.upper()] = DEAD_PROXY
+        env["no_proxy"] = env["NO_PROXY"] = ""
+    return env
+
+
+def _limit_setter(limits: ExecLimits, nproc_cap: int | None):
+    """Build the preexec_fn. Runs in the child after fork, before exec.
+
+    Hard limits are lowered together with soft ones so the untrusted code cannot raise
+    them back. Each limit is guarded: macOS rejects RLIMIT_AS, and a failure here must
+    not stop the child from starting (``capabilities`` already reports the gap).
+    """
+    cpu = max(1, int(limits.cpu_s + 0.999))
+    plan = [
+        (resource.RLIMIT_CPU, (cpu, cpu + 1)),
+        (resource.RLIMIT_AS, (limits.memory_mb * MB,) * 2),
+        (resource.RLIMIT_FSIZE, (limits.max_file_bytes,) * 2),
+        (resource.RLIMIT_NOFILE, (limits.max_open_files,) * 2),
+        (resource.RLIMIT_CORE, (0, 0)),
+    ]
+    if nproc_cap is not None:
+        plan.append((resource.RLIMIT_NPROC, (nproc_cap, nproc_cap)))
+
+    def pre():
+        for res, val in plan:
+            try:
+                resource.setrlimit(res, val)
+            except (ValueError, OSError):
+                pass
+
+    return pre
+
+
+def _write_files(workdir: Path, files: dict[str, str]) -> None:
+    for rel, content in files.items():
+        p = Path(rel)
+        if p.is_absolute() or ".." in p.parts:
+            raise ValueError(f"sandbox file path must be relative and inside workdir: {rel!r}")
+        dest = workdir / p
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content)
+
+
+def _kill_group(pgid: int, rounds: int = 5) -> None:
+    """SIGKILL the whole group, repeatedly, so children forked mid-kill also die."""
+    for _ in range(rounds):
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            return
+        time.sleep(0.02)
+
+
+class _Capture:
+    """First ``cap`` bytes of a stream; kept even if the reading task is cancelled."""
+
+    def __init__(self, cap: int):
+        self.cap = cap
+        self.buf = bytearray()
+        self.truncated = False
+
+    async def drain(self, stream: asyncio.StreamReader) -> None:
+        # Keep reading after the cap and discard, so the child never blocks on a full pipe.
+        while True:
+            chunk = await stream.read(_READ_CHUNK)
+            if not chunk:
+                return
+            room = self.cap - len(self.buf)
+            if room > 0:
+                self.buf += chunk[:room]
+            if len(chunk) > max(room, 0):
+                self.truncated = True
+
+
+# ---------------------------------------------------------------- the sandbox
+
+class LocalSandbox:
+    """Subprocess sandbox. See the module docstring for what it does and does not stop."""
+
+    def __init__(self, max_concurrency: int | None = None, root: str | None = None,
+                 keep_workdirs: bool = False, use_os_isolation: bool = True):
+        self.max_concurrency = max_concurrency or os.cpu_count() or 4
+        self.root = root
+        self.keep_workdirs = keep_workdirs
+        self.use_os_isolation = use_os_isolation
+        self._sems: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+    @property
+    def capabilities(self) -> set[str]:
+        caps = set(probe_capabilities())
+        if not self.use_os_isolation:
+            caps -= {"no_network", "fs_write_isolation", "home_read_isolation"}
+        return caps
+
+    def _sem(self) -> asyncio.Semaphore:
+        # One semaphore per event loop: a semaphore bound to a closed loop would break
+        # callers that use asyncio.run more than once with the same sandbox.
+        loop = asyncio.get_running_loop()
+        if loop not in self._sems:
+            self._sems[loop] = asyncio.Semaphore(self.max_concurrency)
+        return self._sems[loop]
+
+    def _wrap(self, cmd: list[str], workdir: str, limits: ExecLimits) -> list[str]:
+        caps = self.capabilities
+        if limits.network or "no_network" not in caps:
+            return cmd
+        if sys.platform == "darwin":
+            return ["/usr/bin/sandbox-exec", "-p", _seatbelt_profile(workdir), *cmd]
+        return _unshare_prefix() + cmd
+
+    async def run(self, files: dict[str, str], cmd: list[str], limits: ExecLimits,
+                  stdin: str | None = None) -> ExecResult:
+        async with self._sem():
+            workdir = os.path.realpath(tempfile.mkdtemp(prefix="pts-sbx-", dir=self.root))
+            try:
+                _write_files(Path(workdir), files)
+                return await self._run_in(workdir, cmd, limits, stdin)
+            finally:
+                if not self.keep_workdirs:
+                    shutil.rmtree(workdir, ignore_errors=True)
+
+    async def _run_in(self, workdir: str, cmd: list[str], limits: ExecLimits,
+                      stdin: str | None) -> ExecResult:
+        nproc = None
+        if "process_limit" in self.capabilities:
+            n = _count_user_processes()
+            nproc = None if n is None else n + limits.max_procs
+        argv = self._wrap(cmd, workdir, limits)
+        t0 = time.monotonic()
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv,
+                stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=workdir,
+                env=clean_env(workdir, limits.network),
+                start_new_session=True,  # own process group, so we can kill the tree
+                preexec_fn=_limit_setter(limits, nproc),
+            )
+        except (OSError, subprocess.SubprocessError) as e:
+            return ExecResult(None, False, "", f"sandbox failed to start: {e}", time.monotonic() - t0)
+
+        pgid = proc.pid
+        out_cap, err_cap = _Capture(limits.max_output_bytes), _Capture(limits.max_output_bytes)
+        readers = [asyncio.create_task(out_cap.drain(proc.stdout)),
+                   asyncio.create_task(err_cap.drain(proc.stderr))]
+        if stdin is not None:
+            try:
+                proc.stdin.write(stdin.encode())
+                await proc.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                proc.stdin.close()
+
+        timed_out = False
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=limits.wall_s)
+        except TimeoutError:
+            timed_out = True
+        # Always kill the group: the main process may have exited and left children.
+        await asyncio.to_thread(_kill_group, pgid)
+        if timed_out:
+            await proc.wait()
+        wall = time.monotonic() - t0
+
+        # A child that escaped the group (setsid) could hold the pipes open forever;
+        # give the readers a short grace period, then give up on them.
+        _, pending = await asyncio.wait(readers, timeout=_DRAIN_AFTER_EXIT_S)
+        for t in pending:
+            t.cancel()
+        return ExecResult(
+            exit_code=proc.returncode,
+            timed_out=timed_out,
+            stdout=out_cap.buf.decode(errors="replace"),
+            stderr=err_cap.buf.decode(errors="replace"),
+            wall_s=wall,
+            stdout_truncated=out_cap.truncated or bool(pending),
+            stderr_truncated=err_cap.truncated or bool(pending),
+        )
+
+    async def close(self) -> None:
+        return None

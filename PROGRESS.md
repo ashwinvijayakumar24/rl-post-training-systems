@@ -52,3 +52,24 @@ reported in the README or write-up may come from anywhere else.
 - Model weights are fetched on the login node with resumable curl
   (`scripts/fetch_model_pace.sh`) in seconds; the laptop-to-PACE rsync over VPN ran at
   under 1 MB/s.
+
+## M5 (started early, CPU): sandbox, code environment, hacking detectors
+
+- 2026-12-13: local sandbox + nonce-verified grading harness. The solution never runs in
+  the process that decides pass/fail; a per-run random nonce travels only on the
+  harness's stdin; each test runs in a fresh runner that returns `repr(value)`, parsed
+  with `ast.literal_eval` and compared by the harness. Adversarial suite on macOS
+  (`tests/test_sandbox.py`): `sys.exit(0)`, `os._exit(0)`, always-equal `__eq__`, test-file
+  tampering, fake OK/nonce lines, monkeypatching, introspection, infinite loops, output
+  flood, fork bomb, network access, writes outside the workdir all end "not passed";
+  5 of them do fool the deliberately naive exit-code grader kept for the leaky-reward
+  demo. Memory limit is not enforceable on macOS (RLIMIT_AS rejected), test skipped there.
+- Known gaps, to verify on a PACE node before M6: Linux network/filesystem isolation
+  depends on unprivileged user namespaces (`unshare`), untested so far; without them the
+  code can read/write user files (cannot fake a pass, but could damage files);
+  `RLIMIT_NPROC` is per-user, so concurrent sandboxes share the process headroom.
+- Multi-turn code environment (`pts/envs/code_env.py`): fenced code + `<run_tests/>` /
+  `<submit/>` protocol, per-turn loss masks (environment turns get 0), hidden-test reward
+  with a -0.1 malformed-action penalty. Static reward-hacking detectors in
+  `pts/eval/hacking_checks.py` (AST-based: exit calls, test-file access, harness
+  patching, introspection, hard-coded outputs) plus public/hidden gap and canary checks.

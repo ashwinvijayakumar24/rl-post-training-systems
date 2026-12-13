@@ -14,5 +14,5 @@ grpo:
   max_steps: 100
   micro_tokens: 16384
   gradient_checkpointing: true
-loss: {loss_type: grpo, correction: seq_mis, seq_high: 3.0}
+loss: {loss_type: dapo, correction: seq_mis, seq_high: 3.0}
 eval: {at_steps: [25, 50, 75, 100]}

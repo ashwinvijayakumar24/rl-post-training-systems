@@ -49,6 +49,7 @@ from pts.rollout.buffer import TrajectoryQueue
 from pts.rollout.controller import Controller, ControllerConfig
 from pts.rollout.http_engine import HTTPEngine
 from pts.rollout.server import start_server, stop_server, wait_ready
+from pts.train.grpo_sync import make_lr_schedule
 from pts.train.grpo_step import StepConfig, grpo_step
 from pts.train.grpo_sync import resolve_model
 from pts.train.pg_loss import LossConfig
@@ -64,8 +65,9 @@ DEFAULTS: dict = {
     "async": {"k": 0, "rollout_gpus": 1, "max_inflight_per_engine": 64, "queue_capacity": None},
     "grpo": {"prompts_per_step": 32, "num_generations": 8, "max_completion_length": 2048, "temperature": 1.0,
              "learning_rate": 1.0e-6, "weight_decay": 0.0, "max_steps": 100, "micro_tokens": 16384,
-             "max_grad_norm": 1.0, "scale": "group", "gradient_checkpointing": True},
-    "loss": {"loss_type": "grpo", "eps_low": 0.2, "eps_high": 0.2, "beta": 0.0, "correction": "seq_mis",
+             "max_grad_norm": 1.0, "scale": "group", "gradient_checkpointing": True,
+             "lr_schedule": "linear"},
+    "loss": {"loss_type": "dapo", "eps_low": 0.2, "eps_high": 0.2, "beta": 0.0, "correction": "seq_mis",
              "seq_high": 3.0},
     "server": {"gpu_memory_utilization": 0.85, "max_model_len": 4096},
     "eval": {"at_steps": [], "limit": None, "max_tokens": None},
@@ -154,6 +156,7 @@ async def run(cfg: dict, out: Path) -> None:
                 buffer_bytes=sc["buffer_mb"] * 2**20 if sc["method"] == "packed" else None)
         params = [p_ for p_ in model.parameters() if p_.requires_grad]
         opt = torch.optim.AdamW(params, lr=g["learning_rate"], weight_decay=g["weight_decay"])
+        sched = make_lr_schedule(opt, g["lr_schedule"], g["max_steps"])
         pad_id = tok.pad_token_id or tok.eos_token_id
         loss_cfg = LossConfig(max_completion_length=g["max_completion_length"], **lc)
         step_cfg = StepConfig(group_size=g["num_generations"], scale=g["scale"], micro_tokens=g["micro_tokens"],
@@ -180,6 +183,8 @@ async def run(cfg: dict, out: Path) -> None:
             trajs = [t for grp in groups for t in grp]
             metrics = await loop.run_in_executor(None, lambda: grpo_step(model, opt, trajs, loss_cfg, step_cfg,
                                                                            pad_id=pad_id))
+            metrics["lr"] = opt.param_groups[0]["lr"]
+            sched.step()
             tt = time.perf_counter()
             version += 1
             if lora:

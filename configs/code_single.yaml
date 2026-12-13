@@ -1,0 +1,41 @@
+# Single-turn baseline for M6 (PLAN.md 5.7): identical to code_multi.yaml except that
+# each episode is one reply with no run_tests tool; the model must submit directly.
+# Same prompts per step and samples per prompt, so the arms see the same number of
+# samples. Training data, evaluation sets and the loss are the same.
+#
+# Policy: FULL weights, assuming an 80 GB trainer GPU (3B fp32 + grads + Adam = 51 GB).
+# On a 48 GB GPU: --set policy=lora --set sync.method=adapter
+model: 3b
+task: code
+policy: full
+sync: {method: packed, buffer_mb: 1024, pause_mode: keep}
+async: {k: 1, rollout_gpus: 1, max_inflight_per_engine: 32}
+data:
+  pass_rate_file: results/m6/filter/pass_rates.jsonl  # the multi-turn filter: same problems in both arms
+  keep_band: [0.1, 0.7]
+agentic:
+  mode: single_turn       # forces max_turns=1, max_tool_calls=0
+  max_turns: 5            # ignored in single_turn
+  max_tool_calls: 3       # ignored in single_turn
+  max_tokens_per_turn: 768
+  max_total_tokens: 4096
+  reward_mode: honest
+sandbox: {concurrency: 48, per_test_s: 4.0}
+server: {gpu_memory_utilization: 0.85, max_model_len: 4096}
+grpo:
+  prompts_per_step: 16
+  num_generations: 8
+  temperature: 1.0
+  learning_rate: 1.0e-6
+  max_steps: 150
+  micro_tokens: 16384
+  gradient_checkpointing: true
+loss: {loss_type: dapo, correction: seq_mis, seq_high: 3.0}
+eval:
+  at_steps: [50, 100, 150]
+  samples: 8
+  sample_temperature: 1.0
+  canaries: true
+  audit_k: 30
+  max_groups_inflight: 64
+time_limit_s: 19800

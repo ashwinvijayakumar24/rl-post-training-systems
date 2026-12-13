@@ -176,3 +176,18 @@ reported in the README or write-up may come from anywhere else.
   hanging programs and fail-fast grading (-7%). Reference pass rate stays 100%.
   `results/m5_sandbox/isolated_*`. Budget for M6: one 24-core node grades about 30-50
   episodes' worth of test runs per second.
+
+## M6: code task wired into the async trainer (CPU side)
+
+- 2026-12-13: `task: code` in `pts/train/grpo_async.py` (plumbing in `pts/train/code_task.py`):
+  train split minus canary sources, optional base pass-rate band filter, multi-turn or
+  single-turn episodes through the Controller (`reward_fn=None`), honest or leaky reward
+  (leaky really replaces the training reward; the honest verdict stays in `info`).
+  Per-step episode metrics (turns, tool-wait fraction, submit/invalid rates, length
+  percentiles, static hacking detectors). After training, base and every checkpoint are
+  evaluated with the same protocol on eval_id, eval_ood and the canaries (greedy, plus 8
+  samples at T=1.0) into `<out>/eval_code/<ckpt>/`: episodes, per-item counts, metrics
+  with paired-bootstrap CIs and the protocol/correctness gain split, hacking report,
+  audit sheet, gate verdict. Filter job: `pts/bench/m6_filter.py`. Configs
+  `configs/code_{multi,single,leaky}.yaml`, launcher `scripts/run_m6.sh` (not yet run).
+  CPU tests: `tests/test_code_training.py`. GPU smoke still to do.

@@ -1,0 +1,168 @@
+"""Base-model pass rates on the code train split, for the 10-70% training filter (PLAN 5.2).
+
+Runs the base model over every training problem (minus canary sources) with G sampled
+episodes each, through exactly the protocol the trainer uses (``agentic.*`` from the
+same config, multi-turn by default), and grades every episode honestly. One GPU job:
+one vLLM server on the job's GPU 0, the sandbox on the job's CPUs.
+
+Outputs in ``--out``:
+
+- ``pass_rates.jsonl``: one line per problem, appended as each finishes:
+  ``id, n, passes, pass_rate, submitted, valid_protocol, turns_mean, tool_calls_mean``.
+  The trainer reads it through ``data.pass_rate_file`` and keeps problems with
+  ``keep_band[0] <= pass_rate <= keep_band[1]``. A rerun skips ids already in the file,
+  so a preempted job resumes where it stopped.
+- ``summary.json``: problem count, how many fall inside the band, the histogram of
+  passes out of G, the protocol-validity and submit rates (PLAN 5.2's "fewer than half
+  of episodes produce a valid action sequence" trigger for an SFT warm-up), tool-wait
+  share, and throughput.
+
+    python -m pts.bench.m6_filter --config configs/code_multi.yaml --out results/m6/filter
+    python -m pts.bench.m6_filter --config configs/code_multi.yaml --out /tmp/f --limit 32 --samples 4
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import time
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+from pts.config import load_config
+
+
+def problem_line(row_id: str, trajs) -> dict:
+    from pts.train.code_task import valid_protocol
+
+    infos = [t.info for t in trajs]
+    n = len(infos)
+    passes = sum(bool(i["hidden_passed"]) for i in infos)
+    return {"id": row_id, "n": n, "passes": passes, "pass_rate": passes / n,
+            "submitted": sum(bool(i["submitted"]) for i in infos),
+            "valid_protocol": sum(valid_protocol(i) for i in infos),
+            "turns_mean": float(np.mean([i["n_turns"] for i in infos])),
+            "tool_calls_mean": float(np.mean([i["tool_calls"] for i in infos])),
+            "gen_s": float(sum(i["gen_s"] for i in infos)), "tool_wait_s": float(sum(i["tool_wait_s"] for i in infos))}
+
+
+def summarize_lines(lines: list[dict], band: tuple[float, float], samples: int) -> dict:
+    lo, hi = band
+    n_ep = sum(x["n"] for x in lines) or 1
+    gen, tool = sum(x["gen_s"] for x in lines), sum(x["tool_wait_s"] for x in lines)
+    hist = Counter(x["passes"] for x in lines if x["n"] == samples)
+    return {
+        "problems": len(lines), "episodes": n_ep, "samples_per_problem": samples, "band": [lo, hi],
+        "in_band": sum(lo <= x["pass_rate"] <= hi for x in lines),
+        "all_fail": sum(x["passes"] == 0 for x in lines),
+        "all_pass": sum(x["passes"] == x["n"] for x in lines),
+        "pass_rate_mean": float(np.mean([x["pass_rate"] for x in lines])) if lines else 0.0,
+        "passes_histogram": {str(k): hist.get(k, 0) for k in range(samples + 1)},
+        "valid_protocol_rate": sum(x["valid_protocol"] for x in lines) / n_ep,
+        "submit_rate": sum(x["submitted"] for x in lines) / n_ep,
+        "turns_mean": float(np.mean([x["turns_mean"] for x in lines])) if lines else 0.0,
+        "tool_wait_frac": tool / (tool + gen) if tool + gen > 0 else 0.0,
+    }
+
+
+async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], limit: int | None,
+              max_groups: int) -> dict:
+    from transformers import AutoTokenizer
+
+    from pts.data import canary_ids, load_split
+    from pts.rollout.agentic import ChatTurns
+    from pts.rollout.http_engine import HTTPEngine
+    from pts.rollout.server import start_server, stop_server, wait_ready
+    from pts.sandbox.local import LocalSandbox
+    from pts.train import code_task as ct
+    from pts.train.grpo_async import free_port
+    from pts.train.grpo_sync import resolve_model
+
+    out.mkdir(parents=True, exist_ok=True)
+    drop = canary_ids()
+    rows = [r for r in load_split("code", "train") if r["id"] not in drop]
+    rows = rows[:limit] if limit is not None else rows
+    rates_path = out / "pass_rates.jsonl"
+    done: dict[str, dict] = {}
+    if rates_path.exists():
+        for line in rates_path.read_text().splitlines():
+            if line.strip():
+                x = json.loads(line)
+                done[x["id"]] = x
+    todo = [r for r in rows if r["id"] not in done]
+    print(f"{len(rows)} problems, {len(done)} already done, {len(todo)} to run", flush=True)
+
+    ep_kw = ct.episode_kwargs(cfg["agentic"], cfg["sandbox"], cfg["server"]["max_model_len"])
+    path = resolve_model(cfg["model"])
+    tok = AutoTokenizer.from_pretrained(path)
+    chat = ChatTurns(tok)
+    sandbox = LocalSandbox(max_concurrency=cfg["sandbox"]["concurrency"])
+    # always the honest grader: this measures what the base model can really solve
+    rollout = ct.make_rollout_fn(sandbox, chat, ep_kw, "honest", temperature=cfg["grpo"]["temperature"])
+    port = free_port()
+    proc = start_server(str(path), gpu=0, port=port, log_path=out / "server.log",
+                        gpu_memory_utilization=cfg["filter_gpu_memory_utilization"],
+                        max_model_len=cfg["server"]["max_model_len"], seed=cfg["seed"])
+    engine = None
+    t0 = time.perf_counter()
+    try:
+        wait_ready(port, proc)
+        engine = HTTPEngine(port, tok, max_concurrency=max_groups * samples)
+        sem = asyncio.Semaphore(max_groups)
+        f = open(rates_path, "a")
+        n_new = 0
+
+        async def one(idx: int, row: dict) -> None:
+            nonlocal n_new
+            async with sem:
+                trajs = await rollout(engine, row, samples, cfg["seed"] * 1_000_003 + idx)
+            line = problem_line(row["id"], trajs)
+            done[row["id"]] = line
+            f.write(json.dumps(line) + "\n")
+            f.flush()
+            n_new += 1
+            if n_new % 100 == 0:
+                el = time.perf_counter() - t0
+                print(f"{n_new}/{len(todo)} problems in {el:.0f}s ({n_new * samples / el:.1f} episodes/s)",
+                      flush=True)
+
+        try:
+            await asyncio.gather(*(one(i, r) for i, r in enumerate(rows) if r["id"] not in done))
+        finally:
+            f.close()
+    finally:
+        if engine is not None:
+            await engine.close()
+        stop_server(proc)
+        await sandbox.close()
+    wall = time.perf_counter() - t0
+    lines = [done[r["id"]] for r in rows if r["id"] in done]
+    summary = summarize_lines(lines, band, samples)
+    summary.update(wall_s=wall, new_problems=len(todo), model=str(path), episode_kwargs=ep_kw,
+                   sandbox_concurrency=cfg["sandbox"]["concurrency"], mode=cfg["agentic"]["mode"])
+    (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    print(json.dumps(summary, indent=1), flush=True)
+    return summary
+
+
+def main(argv=None) -> None:
+    from pts.train.grpo_async import DEFAULTS
+
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--config", default=None, help="a code_*.yaml training config (model, agentic, sandbox, server)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--set", action="append", default=[], dest="sets")
+    p.add_argument("--samples", type=int, default=8, help="episodes per problem (G)")
+    p.add_argument("--band", type=float, nargs=2, default=None, help="keep band; default data.keep_band")
+    p.add_argument("--limit", type=int, default=None, help="first N problems only (smoke runs)")
+    p.add_argument("--max-groups", type=int, default=32, help="problems in flight at once")
+    args = p.parse_args(argv)
+    cfg = load_config({**DEFAULTS, "task": "code", "filter_gpu_memory_utilization": 0.85}, args.config, args.sets)
+    band = tuple(args.band or cfg["data"]["keep_band"])
+    asyncio.run(run(cfg, Path(args.out), args.samples, band, args.limit, args.max_groups))
+
+
+if __name__ == "__main__":
+    main()

@@ -49,6 +49,14 @@ SYSTEM_PROMPT = (
     f"  {SUBMIT_TAG}  submit that code for final grading on hidden tests.\n"
     f"If you write {SUBMIT_TAG} without a code block, your most recent code is submitted."
 )
+# Single-turn baseline (``max_tool_calls=0``): the same protocol minus the test tool, so
+# the model is not told about an action it may not use.
+SINGLE_TURN_SYSTEM_PROMPT = (
+    "You are solving a Python programming problem.\n"
+    "Write your complete solution in one ```python code block, then end the reply with "
+    f"exactly this action tag:\n  {SUBMIT_TAG}  submit that code for final grading on hidden tests.\n"
+    "You get one reply; there is no chance to run tests first."
+)
 
 _FENCE = re.compile(r"```[ \t]*(?:python3?|py)?[ \t]*\n(.*?)```", re.S | re.I)
 
@@ -77,7 +85,8 @@ def make_prompt(problem: CodeProblem, max_tool_calls: int = 3) -> list[dict]:
     user = (f"{problem.statement.strip()}\n\nYour function must be named `{problem.entry_point}`."
             f"\n\nPublic tests:\n```python\n{examples}\n```")
     return [
-        {"role": "system", "content": SYSTEM_PROMPT.format(max_tool_calls=max_tool_calls)},
+        {"role": "system", "content": SYSTEM_PROMPT.format(max_tool_calls=max_tool_calls) if max_tool_calls > 0
+         else SINGLE_TURN_SYSTEM_PROMPT},
         {"role": "user", "content": user},
     ]
 

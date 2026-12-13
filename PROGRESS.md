@@ -115,7 +115,7 @@ reported in the README or write-up may come from anywhere else.
   so network isolation is enforced, and the memory limit (RLIMIT_AS) works there.
   `results/m5_sandbox/pytest_linux_pace.txt`. Remaining gap: on Linux the code can
   still read and write the user's files (it cannot fake a pass, but could damage files);
-  fix before M6 with a mount namespace or a dedicated scratch user. `RLIMIT_NPROC` is
+  fixed below (mount namespace). `RLIMIT_NPROC` is
   per-user, so concurrent sandboxes share the process headroom.
 - Multi-turn code environment (`pts/envs/code_env.py`): fenced code + `<run_tests/>` /
   `<submit/>` protocol, per-turn loss masks (environment turns get 0), hidden-test reward
@@ -166,3 +166,13 @@ reported in the README or write-up may come from anywhere else.
   | 64 | 54.4/s | 4.0/s | 21.2/s |
   | 128 | 55.6/s | 6.7/s | 26.9/s |
   | 256 | 57.3/s | 9.9/s | 32.8/s |
+- 2026-12-13: Linux filesystem isolation (unprivileged user + mount namespace):
+  /storage, /home, /tmp, /var/tmp and /dev/shm are covered by empty tmpfs mounts; only the
+  workdir (writable) and the Python install (read-only) are bound back. On a PACE node
+  every protection is now enforced (`capabilities` lists all 11) and the sandbox suite
+  passes with no skips: 109 passed (`results/m5_sandbox/pytest_linux_pace.txt`). Cost:
+  about +50 ms per grading call (namespace and mount setup); throughput at 256
+  concurrent 57.3 -> 51.0 executions/s without hangs (-11%) and 32.8 -> 30.5 with 5%
+  hanging programs and fail-fast grading (-7%). Reference pass rate stays 100%.
+  `results/m5_sandbox/isolated_*`. Budget for M6: one 24-core node grades about 30-50
+  episodes' worth of test runs per second.

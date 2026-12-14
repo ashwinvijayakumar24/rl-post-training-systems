@@ -32,9 +32,11 @@ reads of $HOME, repo   same namespace: hidden; only the Python      ``sandbox-ex
 
 Known gaps, stated plainly so nobody over-trusts this:
 
-- RLIMIT_NPROC counts *all* processes of the real user, not just this sandbox's. We
-  set it to (the user's current process count + ``max_procs``), so concurrent
-  sandboxes share that headroom, and the bound is approximate.
+- RLIMIT_NPROC: on Linux with user namespaces it is set inside the sandbox's own
+  namespace (``prlimit``), where the kernel counts only that sandbox's processes, so the
+  cap is exactly ``max_procs``. Elsewhere it counts *all* processes of the real user; we
+  then set it to (the user's process count + ``max_procs`` per slot), the bound is
+  approximate, and other work of the same user on the machine can exhaust it.
 - A process that calls ``setsid()`` leaves the process group and survives the group
   kill. RLIMIT_CPU still ends it if it spins; a sleeping one lingers until it exits.
   Real tree tracking needs cgroups or a container.
@@ -122,6 +124,9 @@ def probe_capabilities() -> frozenset[str]:
             finally:
                 shutil.rmtree(wd, ignore_errors=True)
     return frozenset(caps)
+
+
+_PRLIMIT = shutil.which("prlimit") if sys.platform.startswith("linux") else None
 
 
 def _count_user_processes() -> int | None:
@@ -394,9 +399,27 @@ class LocalSandbox:
                 if not self.keep_workdirs:
                     shutil.rmtree(workdir, ignore_errors=True)
 
+    def _in_userns(self, limits: ExecLimits) -> bool:
+        """The command runs in a fresh user namespace (Linux ``unshare`` paths)."""
+        return (sys.platform.startswith("linux") and not limits.network
+                and "no_network" in self.capabilities)
+
     async def _run_in(self, workdir: str, cmd: list[str], limits: ExecLimits,
                       stdin: str | None) -> ExecResult:
-        nproc = self._nproc_cap(limits)
+        if self._in_userns(limits) and "process_limit" in self.capabilities and _PRLIMIT:
+            # Since Linux 5.14 RLIMIT_NPROC is counted per user namespace. Set inside the
+            # sandbox's own namespace, the cap counts only the sandbox's processes; set
+            # outside (the fallback below), it counts every thread the user runs on the
+            # node, and vLLM or another job of ours on the same node exhausted it: 1242
+            # grading runs failed with "fork: Resource temporarily unavailable" in the
+            # M6 diagnostic of 2026-12-14. Checked on PACE (kernel 5.14): with 35 of our
+            # tasks already running, a cap of 6 inside a namespace still ran 3 children.
+            nproc = None
+            if cmd and cmd[0] == sys.executable:  # only the real path exists in the namespace
+                cmd = [os.path.realpath(sys.executable), *cmd[1:]]
+            cmd = [_PRLIMIT, f"--nproc={limits.max_procs}:{limits.max_procs}", "--", *cmd]
+        else:
+            nproc = self._nproc_cap(limits)
         argv = self._wrap(cmd, workdir, limits)
         t0 = time.monotonic()
         try:

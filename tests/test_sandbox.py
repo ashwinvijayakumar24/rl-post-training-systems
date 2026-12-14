@@ -7,6 +7,7 @@ Cases a platform cannot enforce are skipped with the reason, and run where it ca
 """
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -261,6 +262,28 @@ async def test_fork_bomb_is_bounded(sb):
     g = await grade(sb, code, HIDDEN, per_test_s=1.0)
     assert not g.passed
     assert time.monotonic() - t0 < 15
+
+
+async def test_process_cap_ignores_the_users_other_processes(sb):
+    """Our other work on the node (vLLM threads, another job) must not eat the sandbox's
+    process headroom: 1242 grading runs failed with "fork: Resource temporarily
+    unavailable" when two jobs of ours shared a node (M6 diagnostic, 2026-12-14)."""
+    needs(sb, "process_limit", "RLIMIT_NPROC rejected")
+    if not sys.platform.startswith("linux"):
+        pytest.skip("per-namespace process counting is Linux-only")
+    load = [subprocess.Popen(["sleep", "30"]) for _ in range(300)]  # far above max_procs
+    try:
+        code = ("import subprocess\n"
+                "def add(a, b):\n"
+                "    for _ in range(3):\n"
+                "        subprocess.run(['true'], check=True)\n"
+                "    return a + b\n")
+        g = await grade(sb, code, HIDDEN, per_test_s=PER_TEST_S)
+        assert g.passed, g.reason
+    finally:
+        for p in load:
+            p.kill()
+            p.wait()
 
 
 async def test_memory_bomb_is_bounded(sb):

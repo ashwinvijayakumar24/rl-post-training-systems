@@ -180,7 +180,14 @@ trap 'on_signal USR1' USR1
 trap 'on_signal TERM' TERM
 # In the background so the traps run while the trainer is still working (bash defers a
 # trap until a foreground child exits).
-"$PY" -m "$MODULE" "$@" &
+# PTS_STRACE=<file>: record every signal sent inside the job (sender pid, target, signal)
+# to find who stops the vLLM servers (debugging; --seccomp-bpf keeps the overhead small)
+if [ -n "${PTS_STRACE:-}" ]; then
+  strace -f --seccomp-bpf -qq -tt -e trace=kill,tkill,tgkill,pidfd_send_signal,rt_sigqueueinfo,rt_tgsigqueueinfo \
+    -e signal=none -o "$PTS_STRACE" "$PY" -m "$MODULE" "$@" &
+else
+  "$PY" -m "$MODULE" "$@" &
+fi
 PID=$!
 while true; do
   set +e

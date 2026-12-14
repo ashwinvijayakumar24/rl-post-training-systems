@@ -18,3 +18,5 @@
 # 17127252 m3_k1_mis_s0 cancelled at step 76: GPU thermal throttling on atl1-1-02-014-9-0 (results/debug/throttled/)
 17140053	m3_k8_tis_s0	results/m3/h200/k8_tis/seed0	h200	2	2026-12-14T07:03:16-05:00
 # 17127261 m3_k8_tis_s0 cancelled: GPU thermal throttling on atl1-1-02-014-9-0
+17142206	m3_k1_none_s1	results/m3/h200/k1_none/seed1	h200	2	2026-12-14T07:48:07-05:00
+17142207	m3_k1_none_s2	results/m3/h200/k1_none/seed2	h200	2	2026-12-14T07:48:08-05:00

@@ -165,6 +165,12 @@ def load_run(d: Path) -> Run:
             r.evals[0 if m.group(1) == "base" else int(m.group(2))] = json.loads(f.read_text())
         except json.JSONDecodeError:
             r.warnings.append(f"{f.name} unparsable")
+    from pts.obs.gpu_telemetry import thermal_frac
+
+    tf = thermal_frac([s["metrics"].get("gpus") for s in r.steps])
+    if tf is not None and tf > 0.05:
+        r.warnings.append(f"GPU thermal/hardware slowdown on {100 * tf:.0f}% of steps: wall-clock times "
+                          "are not comparable (pts/obs/gpu_telemetry.py)")
     planned = [int(s) for s in (r.c("eval.at_steps") or [])]
     max_steps = r.c("grpo.max_steps")
     done = r.steps[-1]["step"] if r.steps else 0

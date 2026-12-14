@@ -440,6 +440,9 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                 await save(at_step)
             raise rs.Preempted(preempt.requested)
 
+        from pts.obs.gpu_telemetry import GPUTelemetry
+
+        telemetry = GPUTelemetry()
         ctl_task = asyncio.create_task(ctl.run())
         step = start_step
         try:
@@ -456,6 +459,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                 metrics = await loop.run_in_executor(None, lambda: grpo_step(model, opt, trajs, loss_cfg, step_cfg,
                                                                                pad_id=pad_id))
                 metrics["lr"] = opt.param_groups[0]["lr"]
+                metrics["gpus"] = telemetry.sample()  # clocks/thermals: a throttled node shows up here
                 sched.step()
                 tt = time.perf_counter()
                 version += 1

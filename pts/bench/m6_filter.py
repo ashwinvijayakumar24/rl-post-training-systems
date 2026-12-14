@@ -180,9 +180,24 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
                 print(f"{n_new}/{len(todo)} problems in {el:.0f}s ({n_new * samples / el:.1f} episodes/s)",
                       flush=True)
 
+        async def watchdog() -> None:
+            # a vLLM server that exits leaves the episodes waiting on it forever (job
+            # 17139379 idled 20 minutes after its server got a shutdown signal): fail fast,
+            # the rerun resumes from pass_rates.jsonl
+            while proc.poll() is None:
+                await asyncio.sleep(5)
+            raise RuntimeError(f"vLLM server exited with code {proc.returncode} (see {out / 'server.log'})")
+
+        work = asyncio.gather(*(one(i, r) for i, r in enumerate(rows) if r["id"] not in done))
+        dog = asyncio.ensure_future(watchdog())
         try:
-            await asyncio.gather(*(one(i, r) for i, r in enumerate(rows) if r["id"] not in done))
+            finished, _ = await asyncio.wait({work, dog}, return_when=asyncio.FIRST_COMPLETED)
+            if dog in finished:
+                work.cancel()
+                dog.result()  # raises
+            await work
         finally:
+            dog.cancel()
             f.close()
             for h in (dump, keep):
                 if h is not None:

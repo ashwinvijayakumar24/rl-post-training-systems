@@ -166,3 +166,25 @@ Note for the report: at seed 0 every non-collapsed async arm is within 2.4 point
 so "fastest to target" among them is mostly evaluation noise; any of them would test the
 same claim (overlap generation with training at bounded staleness). k1_none is also the
 simplest configuration (no correction, staleness exactly 1).
+
+## D17. M6 warm-up check passed; both M6 arms start from the warmed-up model (2026-12-14)
+The check of D15 ran on 256 RL-band problems, 8 samples each, and compared the warmed-up
+model with the base model's filter results on the same problems:
+
+| model | protocol-valid episodes | hidden-test pass rate |
+|---|---|---|
+| base Llama 3.2 3B | 15.7% | 38.8% |
+| after SFT warm-up | 90.2% | 66.1% |
+
+Both gates hold (validity >= 0.5, pass rate did not drop), so M6 starts from
+`Llama-3.2-3B-Instruct-pts-sft`. The warm-up saw no RL-band problem (its transcripts come
+from problems above 70%), so the pass-rate gain is mostly the format: the base model's
+episodes failed largely because a turn ended with no action tag, not because the code
+was wrong.
+
+Both the multi-turn and the single-turn arm start from the warmed-up weights, so the
+multi-vs-single comparison keeps one starting point; the warm-up taught the multi-turn
+protocol, which the report must state as a possible advantage for the multi-turn arm.
+The RL problem set stays the base model's 10-70% band (D15). On the check sample 22% of
+those problems are now solved by all 8 samples, which gives those groups zero advantage;
+that costs rollout time, not correctness, and re-filtering would cost another GPU-hour.

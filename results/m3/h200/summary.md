@@ -7,6 +7,8 @@
 - a2_k0/seed 2: finished.
 - k1_mis/seed 0: finished.
 - k1_none/seed 0: finished.
+- k1_none/seed 1: finished.
+- k1_none/seed 2: finished.
 - k1_tis/seed 0: finished.
 - k2_mis/seed 0: finished.
 - k2_none/seed 0: finished.
@@ -33,7 +35,7 @@ Accuracy: MATH-500 strict, final checkpoint, seeds pooled, 95% bootstrap CI over
 |---|---|---|---|---|---|---|---|---|---|---|
 | a2_k0 | 0 | seq_mis | 3/3 | 50.0 [46.1, 53.9] | - | 0.20 ± 0.10 | 0.41 ± 0.21 | 3/3 | 0.25 ± 0.02 | 0.635 ± 0.011 |
 | k1_mis | 1 | mis | 1/1 | 49.0 [44.6, 53.4] | -1.0 [-3.9, 1.9] | 0.18 | 0.36 | 1/1 | 0.17 | 0.619 |
-| k1_none | 1 | none | 1/1 | 51.2 [46.8, 55.6] | 1.2 [-1.6, 4.0] | 0.09 | 0.18 | 1/1 | 0.18 | 0.632 |
+| k1_none | 1 | none | 3/3 | 51.1 [47.3, 54.9] | 1.1 [-0.8, 3.1] | 0.11 ± 0.02 | 0.22 ± 0.04 | 3/3 | 0.17 ± 0.01 | 0.644 ± 0.009 |
 | k1_tis | 1 | tis | 1/1 | 49.6 [45.2, 54.0] | -0.4 [-3.1, 2.4] | 0.22 | 0.44 | 1/1 | 0.18 | 0.643 |
 | k2_mis | 2 | mis | 1/1 | 50.4 [46.0, 54.8] | 0.4 [-2.2, 3.1] | 0.17 | 0.35 | 1/1 | 0.17 | 0.645 |
 | k2_none | 2 | none | 1/1 | 47.6 [43.2, 51.8] | -2.4 [-5.4, 0.6] | 0.09 | 0.19 | 1/1 | 0.18 | 0.621 |
@@ -51,7 +53,7 @@ Accuracy: MATH-500 strict, final checkpoint, seeds pooled, 95% bootstrap CI over
 |---|---|---|---|---|---|---|---|---|---|
 | a2_k0 | 23.6 ± 1.3 | 8.4 ± 0.4 | 14.9 ± 0.7 | 0.109 ± 0.002 | 10.94 ± 0.49 | 5297 ± 78 | 153.8 ± 6.9 | 0.360 ± 0.001 | 1.154 ± 0.011 |
 | k1_mis | 15.3 | 0.1 | 15.3 | 0.107 | 16.53 | 8155 | 232.5 | 0.005 | 1.235 |
-| k1_none | 15.0 | 0.1 | 15.0 | 0.109 | 16.87 | 8289 | 237.2 | 0.005 | 1.241 |
+| k1_none | 14.8 ± 0.6 | 0.1 ± 0.0 | 14.9 ± 0.5 | 0.116 ± 0.013 | 16.98 ± 0.60 | 8220 ± 103 | 238.9 ± 8.5 | 0.006 ± 0.002 | 1.212 ± 0.025 |
 | k1_tis | 15.1 | 0.1 | 15.0 | 0.142 | 16.78 | 8259 | 236.0 | 0.008 | 1.242 |
 | k2_mis | 15.2 | 0.1 | 15.1 | 0.141 | 16.67 | 8265 | 234.4 | 0.009 | 1.242 |
 | k2_none | 13.8 | 0.1 | 14.0 | 0.110 | 18.09 | 7977 | 254.4 | 0.006 | 1.255 |
@@ -69,7 +71,7 @@ Accuracy: MATH-500 strict, final checkpoint, seeds pooled, 95% bootstrap CI over
 |---|---|---|---|---|---|---|
 | a2_k0 | 0.00 ± 0.00 | 0: 9600 | 0.0000 ± 0.0000 | 0.0003 ± 0.0000 | 0.0148 ± 0.0010 | 0.928 ± 0.006 |
 | k1_mis | 0.99 | 0: 32, 1: 3168 | 0.0000 | 0.0003 | 0.0000 | 1.000 |
-| k1_none | 0.99 | 0: 32, 1: 3168 | 0.0000 | 0.0003 | 0.0000 | 1.000 |
+| k1_none | 0.99 ± 0.00 | 0: 96, 1: 9504 | 0.0000 ± 0.0000 | 0.0003 ± 0.0000 | 0.0000 ± 0.0000 | 1.000 ± 0.000 |
 | k1_tis | 0.99 | 0: 32, 1: 3168 | 0.0000 | 0.0003 | 0.0000 | 1.000 |
 | k2_mis | 1.51 | 0: 32, 1: 1495, 2: 1673 | 0.0047 | 0.0003 | 0.0000 | 1.000 |
 | k2_none | 1.79 | 0: 32, 1: 620, 2: 2548 | 0.0019 | 0.0003 | 0.0000 | 1.000 |
@@ -86,7 +88,7 @@ Accuracy: MATH-500 strict, final checkpoint, seeds pooled, 95% bootstrap CI over
 | k | mis | none | seq_mis | tis |
 |---|---|---|---|---|
 | 0 | - | - | 50.0 | - |
-| 1 | 49.0 | 51.2 | - | 49.6 |
+| 1 | 49.0 | 51.1 | - | 49.6 |
 | 2 | 50.4 | 47.6 | - | 49.2 |
 | 4 | 50.2 | 48.6 | - | 48.4 |
 | 8 | 49.4 | 0.2 | - | 48.4 |
@@ -99,9 +101,9 @@ Sweep cells are 1 seed unless the seeds column says otherwise.
 
 > The async system reaches the target at least 1.4x faster in wall clock than A2 on the same 2 GPUs, with final MATH-500 accuracy within the A2 confidence interval.
 
-**Verdict: pending: finished seeds A2 3, k1_none 1; pre-registered 3.**
+**Verdict: supported.**
 
-2.22x faster (no CI: 1 seed) to 49.3% (A2 0.20 h, k1_none 0.09 h; 1/1 async seeds reached); 127% of the D9 bound 1.75x; step-time speedup 1.57x; final acc 51.2% vs A2 50.0 [46.1, 53.9]%; acc diff +1.2 pts [-1.6, +4.0]
+1.87x faster [0.79, 3.08] to 49.3% (A2 0.20 h, k1_none 0.11 h; 3/3 async seeds reached); 107% of the D9 bound 1.75x; step-time speedup 1.59x; final acc 51.1% vs A2 50.0 [46.1, 53.9]%; acc diff +1.1 pts [-0.8, +3.1]; exceeds the D9 bound 1.75x: look for a confound before believing it; CI lower end 0.79x is below 1.4x
 
 ### E1-b
 

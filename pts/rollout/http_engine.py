@@ -46,31 +46,52 @@ class HTTPEngine:
         self.version = 0
         self.adapter: str | None = None  # LoRA adapter name used for generation, if any
         self._sem = asyncio.Semaphore(max_concurrency)
-        self._session: aiohttp.ClientSession | None = None
+        self._sessions: dict[str, aiohttp.ClientSession] = {}
+        self.retries = 0  # requests retried on a fresh connection after a stale one
 
-    async def _sess(self) -> aiohttp.ClientSession:
-        if self._session is None or self._session.closed:
+    async def _sess(self, kind: str = "gen") -> aiohttp.ClientSession:
+        """One connection pool for generation, one for control calls (pause, resume,
+        weight transfer, adapters).
+
+        Separate pools because a paused server holds every generation request open: with
+        one shared pool (aiohttp's default limit is 100 connections) the multi-turn M6 runs,
+        which keep up to 256 single-completion requests in flight, filled it during a
+        checkpoint pause, and the ``/resume`` that would have released them waited for a
+        connection forever (jobs 17156955-61 hung at their step-10 checkpoint). Under
+        load the same contention made every weight push's control calls take ~2 s.
+        The generation pool is unlimited: ``max_concurrency`` already bounds it."""
+        s = self._sessions.get(kind)
+        if s is None or s.closed:
             # uvicorn closes a keep-alive connection after 5 s idle; aiohttp keeps one for 15 s.
             # Reusing a connection the server just closed fails with ServerDisconnectedError
             # before the request is processed (the first request after loading a checkpoint
             # for evaluation did this every time). Drop idle connections first.
-            conn = aiohttp.TCPConnector(keepalive_timeout=KEEPALIVE_S)
-            self._session = aiohttp.ClientSession(connector=conn, timeout=aiohttp.ClientTimeout(total=None))
-        return self._session
+            conn = aiohttp.TCPConnector(keepalive_timeout=KEEPALIVE_S, limit=0 if kind == "gen" else 16)
+            s = self._sessions[kind] = aiohttp.ClientSession(connector=conn,
+                                                             timeout=aiohttp.ClientTimeout(total=None))
+        return s
 
     async def post(self, path: str, json: dict | None = None, params: dict | None = None) -> dict:
-        for attempt in range(2):
-            try:
-                return await self._post_once(path, json, params)
-            except aiohttp.ServerDisconnectedError:
-                # a stale pooled connection, closed by the server before the request was sent;
-                # a second failure means the server really is gone
-                if attempt:
-                    raise
-        raise AssertionError("unreachable")
+        try:
+            return await self._post_once(path, json, params)
+        except aiohttp.ServerDisconnectedError:
+            # a stale pooled connection, closed by the server before the request was sent.
+            # Retry on a NEW connection: a retry from the pool can draw another stale one
+            # (M6 continuations 17162299 and 17162488 failed twice in a row on a live
+            # server). A failure on a fresh connection means the server really is gone.
+            # Generation retries are safe for the loss: the behaviour log-probs come back
+            # with the completion, from the weights that actually produced it.
+            self.retries += 1
+            return await self._post_once(path, json, params, fresh=True)
 
-    async def _post_once(self, path: str, json: dict | None, params: dict | None) -> dict:
-        s = await self._sess()
+    async def _post_once(self, path: str, json: dict | None, params: dict | None, fresh: bool = False) -> dict:
+        if fresh:
+            async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(force_close=True),
+                                             timeout=aiohttp.ClientTimeout(total=None)) as s:
+                return await self._send(s, path, json, params)
+        return await self._send(await self._sess("gen" if path == "/v1/completions" else "ctl"), path, json, params)
+
+    async def _send(self, s: aiohttp.ClientSession, path: str, json: dict | None, params: dict | None) -> dict:
         async with s.post(self.base + path, json=json, params=params) as r:
             body = await r.text()
             if r.status != 200:
@@ -85,8 +106,9 @@ class HTTPEngine:
                 return {"text": body}
 
     async def close(self) -> None:
-        if self._session is not None:
-            await self._session.close()
+        for s in self._sessions.values():
+            await s.close()
+        self._sessions.clear()
 
     # ---- generation -------------------------------------------------------------
     def cache_salt(self, version: int) -> str:

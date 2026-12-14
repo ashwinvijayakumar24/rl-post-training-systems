@@ -51,6 +51,7 @@ import argparse
 import asyncio
 import itertools
 import json
+import os
 import random
 import shutil
 import socket
@@ -594,14 +595,17 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
             ctl_task.cancel()
             writer.finish("preempted")
             return rs.EXIT_REQUEUE
-        except Exception:
-            # any other failure with a dead server (e.g. during evaluation): the last checkpoint
-            # is on disk, so a fresh job with new servers continues from it
+        except Exception as exc:
+            # any other failure with a dead server (e.g. during evaluation), or a transport
+            # error talking to one (a lost connection to a live server): the last checkpoint
+            # is on disk, so a fresh job with new servers continues from it. The restart
+            # guard (checkpoint.max_no_progress) stops a loop that never gets past one step.
             dead = server_died()
-            if not dead:
+            if not dead and not _is_transport_error(exc):
                 raise
             traceback.print_exc()
-            print(f"[resume] vLLM server(s) {dead} exited; stopping for resubmission", flush=True)
+            why = f"vLLM server(s) {dead} exited" if dead else f"lost connection to a vLLM server ({type(exc).__name__})"
+            print(f"[resume] {why}; stopping for resubmission", flush=True)
             await ctl.stop(drain=False)
             ctl_task.cancel()
             writer.finish("preempted")
@@ -621,6 +625,52 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
             adapter_sync.cleanup()
         if sandbox is not None:
             await sandbox.close()
+
+
+def _is_transport_error(exc: BaseException) -> bool:
+    """True if ``exc`` or anything in its cause/context chain is an aiohttp client error."""
+    import aiohttp
+
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        if isinstance(exc, aiohttp.ClientError):
+            return True
+        seen.add(id(exc))
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+EXIT_GRACE_S = 60.0
+
+
+def _run_bounded(coro, grace_s: float = EXIT_GRACE_S):
+    """``asyncio.run`` with a bounded shutdown.
+
+    ``asyncio.run`` cancels the tasks still running when ``run()`` ends and then waits
+    for all of them; one that never finishes after cancellation (M6 continuation
+    17162488: an episode blocked on a server its own cleanup had stopped) kept the
+    process alive for hours, so the job never exited and never resubmitted. Here the
+    leftovers get ``grace_s`` seconds; ``_run_bounded.stuck`` counts those that ignored it."""
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    stuck = 0
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        rest = [t for t in asyncio.all_tasks(loop) if not t.done()]
+        for t in rest:
+            t.cancel()
+        if rest:
+            _, pending = loop.run_until_complete(asyncio.wait(rest, timeout=grace_s))
+            stuck = len(pending)
+        if stuck:
+            print(f"[exit] {stuck} task(s) ignored cancellation for {grace_s:.0f}s; exiting without them",
+                  flush=True)
+        else:
+            loop.run_until_complete(loop.shutdown_asyncgens())
+            loop.close()
+        _run_bounded.stuck = stuck
+        asyncio.set_event_loop(None)
 
 
 def _preflight(out: Path, ck: dict) -> int | None:
@@ -684,15 +734,26 @@ def main(argv=None) -> None:
     ck = {**rs.CHECKPOINT_DEFAULTS, **cfg["checkpoint"]}
     preempt = rs.Preemption(ck["term_budget_s"], ck["usr1_budget_s"]).install()
     try:
-        code = asyncio.run(run(cfg, Path(args.out), preempt))
+        code = _run_bounded(run(cfg, Path(args.out), preempt))
     except Exception:
         if not preempt.requested:
+            if _run_bounded.stuck:  # interpreter exit could hang on the stuck task's thread
+                traceback.print_exc()
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os._exit(1)
             raise
         # an error after a stop signal is the preemption's doing (Slurm signals the vLLM
         # servers as well): resubmit and continue from the last checkpoint
         traceback.print_exc()
         print("[resume] error after a stop signal: exiting for resubmission", flush=True)
         code = rs.EXIT_REQUEUE
+    if _run_bounded.stuck:
+        # a stuck task may also hold a thread (executor, NCCL) that would block interpreter
+        # exit; everything that matters (checkpoint, trace, servers) is already finished
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code or 1)
     if code:
         sys.exit(code)
 

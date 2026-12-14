@@ -13,19 +13,19 @@ from pts.rollout.http_engine import HTTPEngine
 def test_retries_one_stale_connection(monkeypatch):
     calls = []
 
-    async def flaky(self, path, json, params):
-        calls.append(path)
+    async def flaky(self, path, json, params, fresh=False):
+        calls.append((path, fresh))
         if len(calls) == 1:
             raise aiohttp.ServerDisconnectedError()
         return {"ok": True}
 
     monkeypatch.setattr(HTTPEngine, "_post_once", flaky)
     assert asyncio.run(HTTPEngine(1, None).post("/start_weight_update", {})) == {"ok": True}
-    assert len(calls) == 2
+    assert calls == [("/start_weight_update", False), ("/start_weight_update", True)]  # retry: new connection
 
 
 def test_gives_up_after_second_disconnect(monkeypatch):
-    async def dead(self, path, json, params):
+    async def dead(self, path, json, params, fresh=False):
         raise aiohttp.ServerDisconnectedError()
 
     monkeypatch.setattr(HTTPEngine, "_post_once", dead)

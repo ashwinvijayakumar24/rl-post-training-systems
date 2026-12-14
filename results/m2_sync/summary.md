@@ -74,6 +74,40 @@ Fresh-server gap (ground truth): 0.006674527074210346
 | packed_1024MB | 319 | 317-320 | 6,425,499,648 | 0.1096 | 0.0385 | 0.0067 | 5.8x | **FLAGGED** |
 | adapter_r16 | 78 | 77-292 | 48,680,136 | - | 0.0082 | 0.0100 | 0.8x | ok |
 
+## m2_sync_fixed / h100 / 1b (NVIDIA H100 80GB HBM3, 10 reps)
+
+Fresh-server gap (ground truth): 0.010564879630692303
+
+| mode | push ms | min-max ms | bytes | gap before | gap after | reference | after/ref | flag |
+|---|---|---|---|---|---|---|---|---|
+| unpacked | 139 | 138-144 | 2,996,965,376 | 0.2389 | 0.0694 | 0.0106 | 6.6x | **FLAGGED** |
+| packed_1024MB | 52 | 52-53 | 2,996,965,376 | 0.2389 | 0.0694 | 0.0106 | 6.6x | **FLAGGED** |
+| adapter_r16 | 48 | 47-64 | 22,574,152 | - | 0.0132 | 0.0110 | 1.2x | ok |
+
+## m2_sync_v2 / h200 / 1b (NVIDIA H200, 10 reps)
+
+Fresh-server gap (ground truth): 0.013031984446570277
+
+| mode | push ms | min-max ms | bytes | gap before | gap after | reference | after/ref | flag |
+|---|---|---|---|---|---|---|---|---|
+| unpacked | 99 | 98-99 | 2,996,965,376 | 0.2257 | 0.0130 | 0.0130 | 1.0x | ok |
+| packed_64MB | 50 | 50-51 | 2,996,965,376 | 0.2257 | 0.0130 | 0.0130 | 1.0x | ok |
+| packed_256MB | 40 | 39-40 | 2,996,965,376 | 0.2257 | 0.0130 | 0.0130 | 1.0x | ok |
+| packed_1024MB | 37 | 37-37 | 2,996,965,376 | 0.2257 | 0.0130 | 0.0130 | 1.0x | ok |
+| adapter_r16 | 39 | 38-48 | 22,574,152 | - | 0.0133 | 0.0132 | 1.0x | ok |
+
+## m2_sync_v2 / h200 / 3b (NVIDIA H200, 10 reps)
+
+Fresh-server gap (ground truth): 0.008087366004474461
+
+| mode | push ms | min-max ms | bytes | gap before | gap after | reference | after/ref | flag |
+|---|---|---|---|---|---|---|---|---|
+| unpacked | 215 | 214-216 | 7,213,504,512 | 0.1553 | 0.0081 | 0.0081 | 1.0x | ok |
+| packed_64MB | 103 | 103-105 | 7,213,504,512 | 0.1562 | 0.0081 | 0.0081 | 1.0x | ok |
+| packed_256MB | 77 | 76-79 | 7,213,504,512 | 0.1562 | 0.0081 | 0.0081 | 1.0x | ok |
+| packed_1024MB | 69 | 65-70 | 7,213,504,512 | 0.1562 | 0.0081 | 0.0081 | 1.0x | ok |
+| adapter_r16 | 75 | 74-334 | 48,680,136 | - | 0.0080 | 0.0090 | 0.9x | ok |
+
 ## Correctness flags
 
 Rule: flagged if gap after push > 2x the from-disk reference AND exceeds it by > 0.005. Honest repeats differ by up to ~2x; the tied-LM-head bug gave 5.1-8.3x (see module docstring).
@@ -102,16 +136,18 @@ Rule: flagged if gap after push > 2x the from-disk reference AND exceeds it by >
 - m2_sync/l40s/3b packed_64MB: gap after 0.0385 vs reference 0.0067 (5.8x)
 - m2_sync/l40s/3b packed_256MB: gap after 0.0385 vs reference 0.0067 (5.8x)
 - m2_sync/l40s/3b packed_1024MB: gap after 0.0385 vs reference 0.0067 (5.8x)
+- m2_sync_fixed/h100/1b unpacked: gap after 0.0694 vs reference 0.0106 (6.6x)
+- m2_sync_fixed/h100/1b packed_1024MB: gap after 0.0694 vs reference 0.0106 (6.6x)
 
 ## Claim E1-c
 
 > Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again (PLAN.md 4.4).
 
-**Verdict: not supported.** 3B on H100/H200: bucketed vs per-tensor 3.46-3.55x (need >= 10x); adapter vs bucketed 0.86-0.89x (need >= 10x); 2 GPU/model pairs; NOTE: these full-weight pushes failed the correctness check (tied LM head not sent), and the fixed push sends lm_head too (+0.79 GB for 3B), so re-read after the correctness rerun
+**Verdict: not supported.** 3B on H100/H200: bucketed vs per-tensor 3.12-3.55x (need >= 10x); adapter vs bucketed 0.89-0.92x (need >= 10x); 2 GPU/model pairs; NOTE: these full-weight pushes failed the correctness check (tied LM head not sent), and the fixed push sends lm_head too (+0.79 GB for 3B), so re-read after the correctness rerun
 
 | pair | per-tensor ms | best bucket | bucketed ms | x | adapter ms | x |
 |---|---|---|---|---|---|---|
 | m2_sync/h100/3b | 221 | packed_1024MB | 62 | 3.55 | 71 | 0.89 |
-| m2_sync/h200/3b | 217 | packed_1024MB | 63 | 3.46 | 73 | 0.86 |
+| m2_sync_v2/h200/3b | 215 | packed_1024MB | 69 | 3.12 | 75 | 0.92 |
 
 Context only, not the baseline: GRPO study (different system): TRL colocated, 338 per-tensor load_weights calls, Qwen2.5-1.5B, 1x H100: 180 ms. A different system, so no ratio is computed against it.

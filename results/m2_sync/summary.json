@@ -5,7 +5,10 @@
   "results/m2_sync/h200/1b/sync.json",
   "results/m2_sync/h200/3b/sync.json",
   "results/m2_sync/l40s/1b/sync.json",
-  "results/m2_sync/l40s/3b/sync.json"
+  "results/m2_sync/l40s/3b/sync.json",
+  "results/m2_sync_fixed/h100/1b/sync.json",
+  "results/m2_sync_v2/h200/1b/sync.json",
+  "results/m2_sync_v2/h200/3b/sync.json"
  ],
  "tolerance": {
   "ratio": 2.0,
@@ -558,6 +561,247 @@
      "landed": null
     }
    }
+  },
+  {
+   "source": "m2_sync_fixed",
+   "gpu": "h100",
+   "model": "1b",
+   "gpu_name": "NVIDIA H100 80GB HBM3",
+   "reps": 10,
+   "path": "results/m2_sync_fixed/h100/1b/sync.json",
+   "fresh_server_gap": 0.010564879630692303,
+   "modes": {
+    "unpacked": {
+     "total_s": 0.13942751300055534,
+     "min_s": 0.13761372910812497,
+     "max_s": 0.1437305030412972,
+     "convert_s": 0.002969664928968996,
+     "bytes": 2996965376,
+     "tensors": 147,
+     "GBps": 21.494791892243413,
+     "gap_before": 0.23886990547180176,
+     "gap_after": 0.06943690031766891,
+     "reference_gap": 0.010564879630692303,
+     "reference": "fresh server (from disk)",
+     "ratio": 6.572427017147076,
+     "flagged": true,
+     "landed": true
+    },
+    "packed_1024MB": {
+     "total_s": 0.05183873698115349,
+     "min_s": 0.051675955997779965,
+     "max_s": 0.05264792707748711,
+     "convert_s": 0.0029703714535571635,
+     "bytes": 2996965376,
+     "tensors": 147,
+     "GBps": 57.8132406483896,
+     "gap_before": 0.23886990547180176,
+     "gap_after": 0.06943690031766891,
+     "reference_gap": 0.010564879630692303,
+     "reference": "fresh server (from disk)",
+     "ratio": 6.572427017147076,
+     "flagged": true,
+     "landed": true
+    },
+    "adapter_r16": {
+     "total_s": 0.04844443005276844,
+     "min_s": 0.04732977005187422,
+     "max_s": 0.06350671593099833,
+     "convert_s": null,
+     "bytes": 22574152,
+     "tensors": null,
+     "GBps": 0.46598034026638246,
+     "gap_before": null,
+     "gap_after": 0.013193730497732759,
+     "reference_gap": 0.010964608169160783,
+     "reference": "adapter base server (from disk)",
+     "ratio": 1.2033015949299162,
+     "flagged": false,
+     "landed": null
+    }
+   }
+  },
+  {
+   "source": "m2_sync_v2",
+   "gpu": "h200",
+   "model": "1b",
+   "gpu_name": "NVIDIA H200",
+   "reps": 10,
+   "path": "results/m2_sync_v2/h200/1b/sync.json",
+   "fresh_server_gap": 0.013031984446570277,
+   "modes": {
+    "unpacked": {
+     "total_s": 0.0986210941337049,
+     "min_s": 0.09823892498388886,
+     "max_s": 0.09926541009917855,
+     "convert_s": 0.002225758507847786,
+     "bytes": 2996965376,
+     "tensors": 147,
+     "GBps": 30.388685121834925,
+     "gap_before": 0.22568297758698463,
+     "gap_after": 0.013031984446570277,
+     "reference_gap": 0.013031984446570277,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "packed_64MB": {
+     "total_s": 0.05019691004417837,
+     "min_s": 0.04995601298287511,
+     "max_s": 0.0508606918156147,
+     "convert_s": 0.0022280996199697256,
+     "bytes": 2996965376,
+     "tensors": 147,
+     "GBps": 59.70418046374502,
+     "gap_before": 0.22568297758698463,
+     "gap_after": 0.013031984446570277,
+     "reference_gap": 0.013031984446570277,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "packed_256MB": {
+     "total_s": 0.03983623022213578,
+     "min_s": 0.03939472511410713,
+     "max_s": 0.03995561692863703,
+     "convert_s": 0.002226495184004307,
+     "bytes": 2996965376,
+     "tensors": 147,
+     "GBps": 75.23215322554988,
+     "gap_before": 0.22568297758698463,
+     "gap_after": 0.013031984446570277,
+     "reference_gap": 0.013031984446570277,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "packed_1024MB": {
+     "total_s": 0.0368790200445801,
+     "min_s": 0.03659418597817421,
+     "max_s": 0.03741426672786474,
+     "convert_s": 0.0022281946148723364,
+     "bytes": 2996965376,
+     "tensors": 147,
+     "GBps": 81.26477797884021,
+     "gap_before": 0.22568297758698463,
+     "gap_after": 0.013031984446570277,
+     "reference_gap": 0.013031984446570277,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "adapter_r16": {
+     "total_s": 0.0386764844879508,
+     "min_s": 0.03791282093152404,
+     "max_s": 0.04811649862676859,
+     "convert_s": null,
+     "bytes": 22574152,
+     "tensors": null,
+     "GBps": 0.5836660776920588,
+     "gap_before": null,
+     "gap_after": 0.013334692222997546,
+     "reference_gap": 0.013155942084267735,
+     "reference": "adapter base server (from disk)",
+     "ratio": 1.0135870268799347,
+     "flagged": false,
+     "landed": null
+    }
+   }
+  },
+  {
+   "source": "m2_sync_v2",
+   "gpu": "h200",
+   "model": "3b",
+   "gpu_name": "NVIDIA H200",
+   "reps": 10,
+   "path": "results/m2_sync_v2/h200/3b/sync.json",
+   "fresh_server_gap": 0.008087366004474461,
+   "modes": {
+    "unpacked": {
+     "total_s": 0.21510498318821192,
+     "min_s": 0.21367832086980343,
+     "max_s": 0.2159249079413712,
+     "convert_s": 0.005322583951056004,
+     "bytes": 7213504512,
+     "tensors": 255,
+     "GBps": 33.53480893414891,
+     "gap_before": 0.15532857924699783,
+     "gap_after": 0.008087366004474461,
+     "reference_gap": 0.008087366004474461,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "packed_64MB": {
+     "total_s": 0.10346661019138992,
+     "min_s": 0.10317390272393823,
+     "max_s": 0.10475989989936352,
+     "convert_s": 0.005316923372447491,
+     "bytes": 7213504512,
+     "tensors": 255,
+     "GBps": 69.71818733267324,
+     "gap_before": 0.15617653541266918,
+     "gap_after": 0.008087366004474461,
+     "reference_gap": 0.008087366004474461,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "packed_256MB": {
+     "total_s": 0.0772684148978442,
+     "min_s": 0.07606507604941726,
+     "max_s": 0.0791984680108726,
+     "convert_s": 0.005339453229680657,
+     "bytes": 7213504512,
+     "tensors": 255,
+     "GBps": 93.35644482337192,
+     "gap_before": 0.15617653541266918,
+     "gap_after": 0.008087366004474461,
+     "reference_gap": 0.008087366004474461,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "packed_1024MB": {
+     "total_s": 0.06885908404365182,
+     "min_s": 0.06528918631374836,
+     "max_s": 0.0702202320098877,
+     "convert_s": 0.0053687565959990025,
+     "bytes": 7213504512,
+     "tensors": 255,
+     "GBps": 104.75748569973928,
+     "gap_before": 0.15617653541266918,
+     "gap_after": 0.008087366004474461,
+     "reference_gap": 0.008087366004474461,
+     "reference": "fresh server (from disk)",
+     "ratio": 1.0,
+     "flagged": false,
+     "landed": true
+    },
+    "adapter_r16": {
+     "total_s": 0.07510053366422653,
+     "min_s": 0.07391557190567255,
+     "max_s": 0.3337974608875811,
+     "convert_s": null,
+     "bytes": 48680136,
+     "tensors": null,
+     "GBps": 0.6481996015853659,
+     "gap_before": null,
+     "gap_after": 0.008032478159293532,
+     "reference_gap": 0.009036224451847374,
+     "reference": "adapter base server (from disk)",
+     "ratio": 0.888919725500108,
+     "flagged": false,
+     "landed": null
+    }
+   }
   }
  ],
  "flagged": [
@@ -584,14 +828,16 @@
   "m2_sync/l40s/3b unpacked: gap after 0.0385 vs reference 0.0067 (5.8x)",
   "m2_sync/l40s/3b packed_64MB: gap after 0.0385 vs reference 0.0067 (5.8x)",
   "m2_sync/l40s/3b packed_256MB: gap after 0.0385 vs reference 0.0067 (5.8x)",
-  "m2_sync/l40s/3b packed_1024MB: gap after 0.0385 vs reference 0.0067 (5.8x)"
+  "m2_sync/l40s/3b packed_1024MB: gap after 0.0385 vs reference 0.0067 (5.8x)",
+  "m2_sync_fixed/h100/1b unpacked: gap after 0.0694 vs reference 0.0106 (6.6x)",
+  "m2_sync_fixed/h100/1b packed_1024MB: gap after 0.0694 vs reference 0.0106 (6.6x)"
  ],
  "not_landed": [],
  "claims": {
   "E1-c": {
    "verdict": "not supported",
    "statement": "Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again (PLAN.md 4.4).",
-   "evidence": "3B on H100/H200: bucketed vs per-tensor 3.46-3.55x (need >= 10x); adapter vs bucketed 0.86-0.89x (need >= 10x); 2 GPU/model pairs; NOTE: these full-weight pushes failed the correctness check (tied LM head not sent), and the fixed push sends lm_head too (+0.79 GB for 3B), so re-read after the correctness rerun",
+   "evidence": "3B on H100/H200: bucketed vs per-tensor 3.12-3.55x (need >= 10x); adapter vs bucketed 0.89-0.92x (need >= 10x); 2 GPU/model pairs; NOTE: these full-weight pushes failed the correctness check (tied LM head not sent), and the fixed push sends lm_head too (+0.79 GB for 3B), so re-read after the correctness rerun",
    "source": "results/m2_sync/summary.json",
    "scope": "3B on H100/H200",
    "per_pair": {
@@ -605,13 +851,13 @@
      "pass_bucketed": false,
      "pass_adapter": false
     },
-    "m2_sync/h200/3b": {
-     "per_tensor_s": 0.2172848564805463,
-     "adapter_s": 0.07306739501655102,
+    "m2_sync_v2/h200/3b": {
+     "per_tensor_s": 0.21510498318821192,
+     "adapter_s": 0.07510053366422653,
      "best_bucket": "packed_1024MB",
-     "bucketed_s": 0.06286993506364524,
-     "bucketed_speedup": 3.4561011755552458,
-     "adapter_speedup": 0.8604376144709158,
+     "bucketed_s": 0.06885908404365182,
+     "bucketed_speedup": 3.1238432252722164,
+     "adapter_speedup": 0.9168920736504996,
      "pass_bucketed": false,
      "pass_adapter": false
     }

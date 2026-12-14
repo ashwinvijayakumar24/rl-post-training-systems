@@ -151,3 +151,18 @@ The warm-up (`pts/train/sft_warmup.py`):
 - **What stays fixed:** the RL problem set is still the base model's 10-70% band, and the
   M6 "base" evaluation is the warmed-up model (the RL gain is measured from RL's own start;
   the warm-up's effect is reported separately from the check above).
+
+## D16. M3 headline arm: k1_none (chosen by the pre-declared rule, 2026-12-14)
+The 15-run sweep (A2 at 3 seeds, k in {1,2,4,8} x {none, tis, mis} at seed 0) finished.
+`pts.analysis.m3_async` picks the headline async arm by the rule written before the
+sweep: the arm with the most seeds, ties broken by the fastest time to the frozen
+accuracy target (D14). Every async arm has one seed, and k1_none reached 0.493 first
+(0.09 h of training, at step 20; k2_none and k4_mis also reached it at step 20 but
+later in wall clock). Seeds 1 and 2 of k1_none run now; E1-a is judged on those three
+seeds against A2's three, with the targets of D14. The choice was made before any
+headline seed beyond seed 0 existed.
+
+Note for the report: at seed 0 every non-collapsed async arm is within 2.4 points of A2,
+so "fastest to target" among them is mostly evaluation noise; any of them would test the
+same claim (overlap generation with training at bounded staleness). k1_none is also the
+simplest configuration (no correction, staleness exactly 1).

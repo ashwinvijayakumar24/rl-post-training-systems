@@ -120,6 +120,26 @@ continuation_args() {
        "${SLURM_MEM_PER_NODE:+--mem=${SLURM_MEM_PER_NODE}M} ${outp:+--output=$outp}"
 }
 
+to_seconds() {  # Slurm time limit ([D-]HH:MM:SS, MM:SS or MM) -> seconds; empty if unknown
+  local t=$1 d=0 h=0 m=0 sec=0
+  case "$t" in ""|UNLIMITED|INVALID|N/A) return ;; esac
+  case "$t" in *-*) d=${t%%-*}; t=${t#*-} ;; esac
+  IFS=: read -r a b c <<< "$t"
+  if [ -n "$c" ]; then h=$a; m=$b; sec=$c; elif [ -n "$b" ]; then m=$a; sec=$b; else m=$a; fi
+  echo $(( 10#$d * 86400 + 10#$h * 3600 + 10#$m * 60 + 10#$sec ))
+}
+
+continuation_signal() {
+  # PTS_SIGNAL (default B:USR1@900), with the lead capped at a quarter of this job's time
+  # limit: a 900 s lead on a 15-minute job would warn the moment it starts, and every
+  # continuation would hand off after one step (found in the resume drill, 2026-12-13).
+  local sig=${PTS_SIGNAL:-B:USR1@900} lead limit
+  lead=${sig##*@}
+  limit=$(to_seconds "$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %l 2>/dev/null || true)")
+  if [ -n "$limit" ] && [ "$lead" -gt $((limit / 4)) ]; then lead=$((limit / 4)); fi
+  echo "${sig%@*}@$lead"
+}
+
 submit_continuation() {  # $1: why; the rest: the module's arguments
   local why=$1
   shift
@@ -137,7 +157,7 @@ submit_continuation() {  # $1: why; the rest: the module's arguments
   # shellcheck disable=SC2046,SC2086
   next=$(env $(env | grep -o '^SLURM_[A-Za-z0-9_]*' | grep -v '^SLURM_CONF$' | sed 's/^/-u /') \
          PTS_RESTART=$((RESTART + 1)) PTS_PREV_JOB="$SLURM_JOB_ID" \
-         sbatch --parsable $args --signal="${PTS_SIGNAL:-B:USR1@900}" \
+         sbatch --parsable $args --signal="$(continuation_signal)" \
          --dependency="afterany:$SLURM_JOB_ID" --export=ALL \
          "$REPO/scripts/slurm/job.sbatch" "$MODULE" "$@" 2>&1) || {
     echo "[job] resubmission FAILED: $next"; return 0; }

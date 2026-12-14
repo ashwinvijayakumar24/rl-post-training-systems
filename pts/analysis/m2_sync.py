@@ -161,8 +161,8 @@ def e1c_verdict(rows: list[dict], source: str) -> dict:
           f"adapter vs bucketed {min(ad):.2f}-{max(ad):.2f}x (need >= {CLAIM_RATIO:g}x); "
           f"{len(usable)} GPU/model pairs")
     if any(m.get("flagged") for r, _ in usable for m in r["modes"].values()):
-        ev += ("; NOTE: these full-weight pushes failed the correctness check (tied LM head not sent), and the "
-               "fixed push sends lm_head too (+0.79 GB for 3B), so re-read after the correctness rerun")
+        ev += ("; NOTE: some pairs come from campaigns that failed the correctness check (stale prefix-cache "
+               "KV measured after the push, fixed with a per-version cache_salt); their timings are still valid")
     return {"verdict": "supported" if ok else "not supported", "statement": E1C_STATEMENT, "evidence": ev,
             "source": source, "scope": scope,
             "per_pair": {f"{r['source']}/{r['gpu']}/{r['model']}": x for r, x in usable},

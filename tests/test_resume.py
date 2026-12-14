@@ -592,3 +592,23 @@ def test_job_script_resubmission(tmp_path, mode, restart, expect_submit, expect_
         assert (stub / "sbatch.env").read_text().split() == ["1", "1"]
         rec = json.loads((out / "resubmits.jsonl").read_text())
         assert rec["next_job_id"] == "999" and rec["restart"] == 1
+
+
+def test_resume_tolerates_new_default_keys_but_not_changed_values(tmp_path):
+    """Code changes that add config keys must not strand runs between segments."""
+    from pts.obs.trace import config_diff
+
+    w = TraceWriter(tmp_path, {"sync": {"method": "packed"}, "seed": 0})
+    w.write_step({"step": 1})
+    w.finish()
+    # newer code adds sync.num_buffers and server.extra_args with old-behavior defaults
+    w2 = TraceWriter(tmp_path, {"sync": {"method": "packed", "num_buffers": 2}, "seed": 0,
+                                "server": {"extra_args": []}}, resume={"step": 1})
+    w2.finish()
+    rec = json.loads((tmp_path / "run.json").read_text())["resumes"][-1]
+    assert sorted(rec["config_keys_added"]) == ["server", "sync.num_buffers"]
+    with pytest.raises(ValueError, match="sync.method"):
+        TraceWriter(tmp_path, {"sync": {"method": "unpacked"}, "seed": 0}, resume={"step": 1})
+    with pytest.raises(ValueError, match="removed"):
+        TraceWriter(tmp_path, {"sync": {"method": "packed"}}, resume={"step": 1})
+    assert config_diff({"a": [1, 2]}, {"a": [1, 2], "b": 1}) == ([], ["b"])

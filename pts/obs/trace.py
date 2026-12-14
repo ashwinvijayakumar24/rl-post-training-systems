@@ -33,6 +33,27 @@ def config_hash(config: dict) -> str:
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
+def config_diff(old, new, prefix: str = "") -> tuple[list[str], list[str]]:
+    """Keys whose values differ between two configs, and keys only ``new`` has.
+
+    A resumed run must keep every setting it started with. Keys that newer code added
+    (with defaults that preserve the old behavior) do not block a resume; otherwise
+    adding any config option would strand runs that are between segments."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        diff, added = [], []
+        for k in old:
+            if k not in new:
+                diff.append(f"{prefix}{k} (removed)")
+            else:
+                d, a = config_diff(old[k], new[k], f"{prefix}{k}.")
+                diff += d
+                added += a
+        added += [f"{prefix}{k}" for k in new if k not in old]
+        return diff, added
+    same = json.dumps(old, sort_keys=True, default=str) == json.dumps(new, sort_keys=True, default=str)
+    return ([] if same else [f"{prefix.rstrip('.')}: {old!r} -> {new!r}"]), []
+
+
 def _run(cmd: list[str], cwd: Path | None = None) -> str | None:
     try:
         return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True, timeout=20).stdout.strip()
@@ -110,9 +131,17 @@ class TraceWriter:
         repo = repo or Path(__file__).resolve().parent.parent
         if resume is not None and run_json.exists():
             self.header = json.loads(run_json.read_text())
-            if self.header.get("config_hash") != config_hash(config):
-                raise ValueError(f"resuming {self.run_dir} with a different config "
-                                 f"({config_hash(config)} != {self.header.get('config_hash')})")
+            old = self.header.get("config")
+            if old is None:  # header without the config itself: fall back to the hash
+                if self.header.get("config_hash") != config_hash(config):
+                    raise ValueError(f"resuming {self.run_dir} with a different config "
+                                     f"({config_hash(config)} != {self.header.get('config_hash')})")
+            else:
+                diff, added = config_diff(old, config)
+                if diff:
+                    raise ValueError(f"resuming {self.run_dir} with a different config: {diff}")
+                if added:  # keys introduced by newer code; their defaults keep old behavior
+                    resume = {**resume, "config_keys_added": added}
             for k in ("finished_unix", "status"):
                 self.header.pop(k, None)
             self.header.setdefault("resumes", []).append(

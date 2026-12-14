@@ -95,7 +95,8 @@ DEFAULTS: dict = {
              "lr_schedule": "linear"},
     "loss": {"loss_type": "dapo", "eps_low": 0.2, "eps_high": 0.2, "beta": 0.0, "correction": "seq_mis",
              "seq_high": 3.0},
-    "server": {"gpu_memory_utilization": 0.85, "max_model_len": 4096},
+    # extra_args: passed to `vllm serve` as-is, e.g. ["--enforce-eager"]
+    "server": {"gpu_memory_utilization": 0.85, "max_model_len": 4096, "extra_args": []},
     "eval": {"at_steps": [], "limit": None, "max_tokens": None, **CODE_EVAL_DEFAULTS},
     "agentic": AGENTIC_DEFAULTS,  # task: code only
     "sandbox": SANDBOX_DEFAULTS,  # task: code only
@@ -264,7 +265,8 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
             proc = start_server(str(path), gpu=1 + i, port=port, log_path=out / f"server{i}.log",
                                 gpu_memory_utilization=cfg["server"]["gpu_memory_utilization"],
                                 max_model_len=cfg["server"]["max_model_len"], enable_lora=lora,
-                                max_lora_rank=cfg["lora"]["r"], max_loras=k + 3, seed=cfg["seed"] + i)
+                                max_lora_rank=cfg["lora"]["r"], max_loras=k + 3, seed=cfg["seed"] + i,
+                                extra=list(cfg["server"].get("extra_args") or []))
             servers.append((proc, port))
         for proc, port in servers:
             wait_ready(port, proc)

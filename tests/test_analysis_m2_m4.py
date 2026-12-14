@@ -346,11 +346,15 @@ def test_e1c_uses_newest_campaign(tmp_path):
 
 def test_m2_on_committed_results(tmp_path):
     out = m2_sync.analyze(REPO / "results", tmp_path)  # outputs to tmp, committed files untouched
-    # 6 rows from m2_sync plus m2_sync_fixed/h100/1b (tied-head fix, before the cache_salt fix)
-    assert len(out["rows"]) == 7
-    # before the cache_salt fix every full-weight push differs from the fresh server by 5-8x
-    full = [m for r in out["rows"] for n, m in r["modes"].items() if not n.startswith("adapter")]
-    assert full and all(m["flagged"] for m in full)
+    # 6 rows from m2_sync, m2_sync_fixed/h100/1b (tied-head fix only), m2_sync_v2/h200/{1b,3b}
+    assert len(out["rows"]) == 9
+    # before the cache_salt fix every full-weight push differs from the fresh server by 5-8x;
+    # with it (m2_sync_v2) none does
+    def full(campaigns):
+        return [m for r in out["rows"] if r["source"] in campaigns
+                for n, m in r["modes"].items() if not n.startswith("adapter")]
+    assert full({"m2_sync", "m2_sync_fixed"}) and all(m["flagged"] for m in full({"m2_sync", "m2_sync_fixed"}))
+    assert full({"m2_sync_v2"}) and not any(m["flagged"] for m in full({"m2_sync_v2"}))
     assert not any(m["flagged"] for r in out["rows"] for n, m in r["modes"].items() if n.startswith("adapter"))
     assert out["claims"]["E1-c"]["verdict"] == "not supported"
     assert (tmp_path / "sync.png").exists()

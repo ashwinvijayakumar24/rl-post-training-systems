@@ -123,6 +123,43 @@ Four steps, adapter pushed each step in 0.05-0.06 s, `sampler_kl_est` within ±0
 staleness exactly 1, clean exit. This run also carried the per-version `cache_salt`.
 Source: `results/smoke/async_k1_lora_h200/`.
 
+**3B A2 baseline crashed with NaN log-probs; fixed (2026-12-13).** The first M2 A2 run
+(3B, k=0) failed after 2-3 steps: vLLM answered "Out of range float values are not JSON
+compliant: nan". The trainer's numbers were healthy. Five 12-step 3B diagnostics on 2x H200:
+
+| Run | Result |
+|---|---|
+| packed, 2 buffers (the original setup) | NaN after step 2 |
+| packed, 1 buffer (no second CUDA stream) | NaN after step 2 |
+| unpacked (one broadcast per tensor) | NaN after step 2 |
+| packed, `--enforce-eager` (no CUDA graphs) | NaN after step 4 |
+| packed, with a verification probe after every push | 12 clean steps, log-prob gap 0.004-0.013 |
+
+The probe checked `torch.isfinite(t).all()` on every tensor before the push, which forces
+the trainer's GPU work to finish. That was the cause: the push runs in a worker thread,
+and the packed producer copies on its own CUDA streams, so nothing ordered the send after
+the optimizer step and bf16 casts still queued on the trainer's stream. A push could send
+memory not yet written. 1B probably never lost the race because its kernels are short.
+Fix: `torch.cuda.synchronize()` at the start of `full_weights._send` (a few ms). Two 3B
+runs then trained 12 steps with no NaN (`results/debug/nan/`).
+
+**"Server disconnected" at evaluation; fixed (2026-12-13).** After the NaN fix, runs died
+at the evaluation step with `ServerDisconnectedError`, and the vLLM log showed a
+shutdown signal. An strace of every signal syscall in the job (`PTS_STRACE`, job
+17125652) showed the only sender was the trainer's own cleanup. The real error came first:
+uvicorn closes idle keep-alive connections after 5 s, aiohttp reuses them for 15 s, and
+loading a checkpoint for evaluation takes longer than 5 s, so the next request went out on
+a connection the server had just closed. Fix: the client drops idle connections after 2 s
+and retries one stale-connection failure (`pts/rollout/http_engine.py`). The 3B check
+(job 17126635) then finished training and evaluation: MATH strict 0.375 -> 0.406 on 32
+problems after 12 steps (a plumbing check, not a result).
+
+**Resume drill passed (2026-12-13, jobs 17123913 -> 17126247, 1B, k=1, 200 steps, 25-minute
+jobs).** The wall-limit warning stopped the first job at step 140 with a checkpoint; the
+continuation resumed at step 140 with 0 lost steps, trained to 200 and evaluated. The trace
+has every step 1-200 exactly once. Queue wait between the two jobs: 27 minutes. A server
+that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_DIED`).
+
 ## Infrastructure notes
 
 - PACE queues were deep on 2026-12-12 (182 pending jobs on H100, 365 on H200). Debug

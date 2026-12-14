@@ -87,7 +87,10 @@ DEFAULTS: dict = {
     "lora": {"r": 16, "alpha": 32},
     # num_buffers: packed receive buffers, each on its own CUDA stream (vLLM default 2);
     # 1 keeps every buffer on one stream (see PROGRESS.md M2, NaN after packed pushes)
-    "sync": {"method": "packed", "buffer_mb": 1024, "pause_mode": "keep", "num_buffers": 2},  # unpacked | packed | adapter
+    # verify: after each full-weight push, check the pushed tensors were finite and compare the
+    # server's log-probs on a fixed prompt with the trainer's (debugging; costs ~1 s a step)
+    "sync": {"method": "packed", "buffer_mb": 1024, "pause_mode": "keep", "num_buffers": 2,
+             "verify": False},  # unpacked | packed | adapter
     "async": {"k": 0, "rollout_gpus": 1, "max_inflight_per_engine": 64, "queue_capacity": None},
     "grpo": {"prompts_per_step": 32, "num_generations": 8, "max_completion_length": 2048, "temperature": 1.0,
              "learning_rate": 1.0e-6, "weight_decay": 0.0, "max_steps": 100, "micro_tokens": 16384,
@@ -180,6 +183,38 @@ def batch_stats(groups, version: int) -> dict:
     stale = [version - min(t.policy_version for t in g) for g in groups]
     return {"staleness_mean": float(np.mean(stale)), "staleness_max": int(max(stale)),
             "gen_latency_mean_s": float(np.mean([t.info.get("latency_s", 0.0) for t in trajs]))}
+
+
+VERIFY_ROW = {"id": "verify", "answer": "", "prompt": [
+    {"role": "user", "content": "Explain, step by step, why the sum of two odd numbers is even."}]}
+
+
+async def verify_push(model, engines, version: int, nonfinite: list[str]) -> dict:
+    """Probe every engine right after a push: sample a short completion of a fixed prompt
+    and compare the server's log-probs with the trainer's for the same tokens.
+
+    A healthy push gives a gap at bf16 noise (~0.01); garbage weights on the server give
+    a large gap or non-finite log-probs, and ``nonfinite`` says whether the trainer sent
+    them. Used to localize the NaN after full-weight pushes (PROGRESS.md, M2)."""
+    from pts.train.batching import token_logps
+
+    out = {"nonfinite_sent": nonfinite[:5], "n_nonfinite_sent": len(nonfinite), "engines": []}
+    for e in engines:
+        try:
+            trajs = await e.generate_group(VERIFY_ROW, n=2, max_tokens=32, temperature=1.0, seed=version)
+        except Exception as ex:  # vLLM answers 400 when its log-probs are NaN
+            out["engines"].append({"error": str(ex)[:200]})
+            continue
+        gaps, finite = [], True
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+            for t in trajs:
+                ids = torch.tensor([t.prompt_ids + t.completion_ids], device="cuda")
+                lp = token_logps(model, ids, torch.ones_like(ids))[0, len(t.prompt_ids) - 1:]
+                b = torch.tensor(t.behavior_logprobs, device="cuda")
+                finite &= bool(torch.isfinite(b).all())
+                gaps.append((lp - b).abs().mean().item())
+        out["engines"].append({"gap": float(np.mean(gaps)), "finite": finite})
+    return out
 
 
 async def _batch_or_rollout_error(queue, n: int, version: int, ctl, preempt=None) -> list:
@@ -421,9 +456,13 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                         sync = await adapter_sync.push(model, version)
                     else:
                         tensors = full_weights.serving_tensors(model)
+                        bad = [n for n, t in tensors if not torch.isfinite(t).all()] if sc.get("verify") else []
                         sync = await full_weights.push(engines, sync_group, tensors, version,
                                                        pause_mode=sc["pause_mode"] if k > 0 else None)
                         del tensors
+                        if sc.get("verify"):
+                            metrics["verify"] = await verify_push(model, engines, version, bad)
+                            print(f"[verify] push v{version}: {json.dumps(metrics['verify'])}", flush=True)
                 except Exception:
                     # Slurm's SIGTERM reaches the vLLM servers too, so after preemption the
                     # push fails. The trained step is still in the model: save it.

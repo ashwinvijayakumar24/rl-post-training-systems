@@ -98,7 +98,7 @@ def summarize_lines(lines: list[dict], band: tuple[float, float], samples: int) 
 
 
 async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], limit: int | None,
-              max_groups: int, dump_n: int = 0) -> dict:
+              max_groups: int, dump_n: int = 0, keep_valid: bool = False) -> dict:
     from transformers import AutoTokenizer
 
     from pts.data import canary_ids, load_split
@@ -143,6 +143,8 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
         sem = asyncio.Semaphore(max_groups)
         f = open(rates_path, "a")
         dump = open(out / "episodes.jsonl", "a") if dump_n else None
+        # protocol-valid, passing transcripts: the SFT warm-up's data (pts/train/sft_warmup.py)
+        keep = open(out / "valid_episodes.jsonl", "a") if keep_valid else None
         n_dumped = [0]
         n_new = 0
 
@@ -158,6 +160,13 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
                             "turn_finish_reasons", "harness_errors", "hidden_reason", "messages")
                     dump.write(json.dumps({"id": row["id"], **{k: t.info.get(k) for k in keep}}) + "\n")
                 dump.flush()
+            if keep is not None:
+                from pts.train.code_task import valid_protocol
+
+                for t in trajs:
+                    if t.info["hidden_passed"] and valid_protocol(t.info):
+                        keep.write(json.dumps({"id": row["id"], "messages": t.info["messages"]}) + "\n")
+                keep.flush()
             done[row["id"]] = line
             f.write(json.dumps(line) + "\n")
             f.flush()
@@ -171,8 +180,9 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
             await asyncio.gather(*(one(i, r) for i, r in enumerate(rows) if r["id"] not in done))
         finally:
             f.close()
-            if dump is not None:
-                dump.close()
+            for h in (dump, keep):
+                if h is not None:
+                    h.close()
     finally:
         if engine is not None:
             await engine.close()
@@ -201,10 +211,12 @@ def main(argv=None) -> None:
     p.add_argument("--max-groups", type=int, default=32, help="problems in flight at once")
     p.add_argument("--dump-episodes", type=int, default=0,
                    help="write full transcripts of the first N problems to episodes.jsonl")
+    p.add_argument("--keep-valid", action="store_true",
+                   help="write every protocol-valid, passing episode to valid_episodes.jsonl")
     args = p.parse_args(argv)
     cfg = load_config({**DEFAULTS, "task": "code", "filter_gpu_memory_utilization": 0.85}, args.config, args.sets)
     band = tuple(args.band or cfg["data"]["keep_band"])
-    asyncio.run(run(cfg, Path(args.out), args.samples, band, args.limit, args.max_groups, args.dump_episodes))
+    asyncio.run(run(cfg, Path(args.out), args.samples, band, args.limit, args.max_groups, args.dump_episodes, args.keep_valid))
 
 
 if __name__ == "__main__":

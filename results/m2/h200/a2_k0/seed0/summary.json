@@ -1,0 +1,117 @@
+{
+ "setup_s": 87.23643075302243,
+ "train_s": 2539.4438507100567,
+ "steps": 100,
+ "busy": {
+  "wait": 881.068192188628,
+  "train": 1580.4622886409052,
+  "sync": 10.71244891313836
+ },
+ "trainer_idle_frac": 0.3469532084397472,
+ "queue": {
+  "depth": 26,
+  "max_depth_seen": 30,
+  "put_total": 3226,
+  "consumed_total": 3200,
+  "dropped_stale": 0,
+  "put_wait_s": 0.011336816474795341,
+  "get_wait_s": 881.0420311605558,
+  "staleness_hist": {
+   "0": 3200
+  }
+ },
+ "controller": {
+  "admitted": 3232,
+  "completed": 3226,
+  "admission_blocked_s": 2907.3973036776297,
+  "inflight_peak": 32,
+  "per_engine_completed": {
+   "0": 3226
+  }
+ },
+ "checkpoint_s": 367.9889866951853,
+ "restart_setup_s": 0.0,
+ "resumes": 0,
+ "lost_s": 0,
+ "lost_steps": 0,
+ "downtime_s": 0,
+ "evals": {
+  "base": {
+   "strict": 0.472,
+   "lenient": 0.478,
+   "format": 0.902,
+   "n": 500,
+   "seconds": 23.215331129264086
+  },
+  "step10": {
+   "strict": 0.454,
+   "lenient": 0.458,
+   "format": 0.936,
+   "n": 500,
+   "seconds": 20.61000193003565
+  },
+  "step20": {
+   "strict": 0.496,
+   "lenient": 0.496,
+   "format": 0.968,
+   "n": 500,
+   "seconds": 19.54652976291254
+  },
+  "step30": {
+   "strict": 0.492,
+   "lenient": 0.492,
+   "format": 0.95,
+   "n": 500,
+   "seconds": 20.39795225393027
+  },
+  "step40": {
+   "strict": 0.49,
+   "lenient": 0.49,
+   "format": 0.96,
+   "n": 500,
+   "seconds": 19.530533307231963
+  },
+  "step50": {
+   "strict": 0.492,
+   "lenient": 0.492,
+   "format": 0.946,
+   "n": 500,
+   "seconds": 21.38747491920367
+  },
+  "step60": {
+   "strict": 0.506,
+   "lenient": 0.508,
+   "format": 0.94,
+   "n": 500,
+   "seconds": 22.49935817020014
+  },
+  "step70": {
+   "strict": 0.508,
+   "lenient": 0.508,
+   "format": 0.944,
+   "n": 500,
+   "seconds": 22.067221768200397
+  },
+  "step80": {
+   "strict": 0.502,
+   "lenient": 0.502,
+   "format": 0.956,
+   "n": 500,
+   "seconds": 22.73063352331519
+  },
+  "step90": {
+   "strict": 0.492,
+   "lenient": 0.492,
+   "format": 0.94,
+   "n": 500,
+   "seconds": 23.637152517214417
+  },
+  "step100": {
+   "strict": 0.514,
+   "lenient": 0.514,
+   "format": 0.954,
+   "n": 500,
+   "seconds": 22.55070005171001
+  }
+ }
+}

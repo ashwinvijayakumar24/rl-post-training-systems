@@ -108,3 +108,22 @@ D8 requires one GPU type per comparison; it does not fix which. On 2026-12-13 th
 H200 fits full-weight 3B with room to spare. All M2-M4 arms therefore run on 2x H200
 (`scripts/run_m2.sh h200` etc.). H100 sync numbers already measured stay as a second
 data point; no comparison mixes the two.
+
+## D14. The E1-a accuracy target is base + half of A2's gain: 0.493 (frozen 2026-12-14)
+PLAN.md sets the time-to-target accuracy at 90% of A2's final MATH-500 accuracy. The M2
+pilot (job 17127245, 3B, 100 steps, 2x H200) went from 0.472 (base) to 0.514, so that
+rule gives 0.463, which the base model already beats: every arm would reach it at step 0
+and time to target would say nothing. The rule assumed a large RL gain; on MATH-500 with
+3B the gain is about 4 points.
+
+Frozen instead, before any async run has finished: **target accuracy 0.493**, the base
+accuracy plus half of the pilot's gain (0.472 + 0.5 x 0.042). The pilot reached it at
+step 20, the M3 A2 seed 0 at step 30. Also frozen: **target reward 0.558**, 90% of the
+pilot's training reward over its last 10 steps (the analysis default).
+
+Caveat, stated now so it cannot be tuned later: a 4-point gain is about two standard
+errors of a 500-problem evaluation (the pilot's curve dips to 0.454 at step 10 and
+moves by 1-2 points between checkpoints), so the first checkpoint at or above 0.493 is a
+noisy time. The report gives both times to target, with the training-reward time as the
+steadier of the two, and the E1-a verdict uses the accuracy target as pre-registered.
+Analysis: `python -m pts.analysis.m3_async results/m3/h200 --target-acc 0.493 --target-reward 0.558`.

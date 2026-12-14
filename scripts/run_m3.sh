@@ -11,7 +11,8 @@
 #   headline ARM: seeds 1 and 2 of one sweep cell (seed 0 is the sweep run), chosen from
 #     the sweep BEFORE looking at the 3-seed comparison, e.g. headline k2_mis.
 #
-# Then: python -m pts.analysis.m3_async results/m3/<tag> --headline <arm> --target-acc <frozen>
+# Then: python -m pts.analysis.m3_async results/m3/<tag> --headline <arm> --target-acc 0.493 --target-reward 0.558
+# (targets frozen in DECISIONS.md D14)
 #
 #   bash scripts/run_m3.sh h100                    # sweep
 #   bash scripts/run_m3.sh h100 headline k2_mis    # 3-seed headline arm

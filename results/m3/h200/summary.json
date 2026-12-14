@@ -1,0 +1,507 @@
+{
+ "root": "results/m3/h200",
+ "a2_arm": "a2_k0",
+ "headline_arm": null,
+ "headline_choice": "no async arm",
+ "targets": {
+  "acc": {
+   "value": 0.493,
+   "source": "given (frozen before the main runs)"
+  },
+  "reward": {
+   "value": 0.558,
+   "source": "given"
+  }
+ },
+ "gpu_warning": null,
+ "not_started": [
+  "results/m3/h200/a2_k0/seed1 (job 17127248, m3_a2_s1): no run.json",
+  "results/m3/h200/a2_k0/seed2 (job 17127249, m3_a2_s2): no run.json",
+  "results/m3/h200/k1_none/seed0 (job 17127250, m3_k1_none_s0): no run.json",
+  "results/m3/h200/k1_tis/seed0 (job 17127251, m3_k1_tis_s0): no run.json",
+  "results/m3/h200/k1_mis/seed0 (job 17127252, m3_k1_mis_s0): no run.json",
+  "results/m3/h200/k2_none/seed0 (job 17127253, m3_k2_none_s0): no run.json",
+  "results/m3/h200/k2_tis/seed0 (job 17127254, m3_k2_tis_s0): no run.json",
+  "results/m3/h200/k2_mis/seed0 (job 17127255, m3_k2_mis_s0): no run.json",
+  "results/m3/h200/k4_none/seed0 (job 17127256, m3_k4_none_s0): no run.json",
+  "results/m3/h200/k4_tis/seed0 (job 17127257, m3_k4_tis_s0): no run.json",
+  "results/m3/h200/k4_mis/seed0 (job 17127258, m3_k4_mis_s0): no run.json",
+  "results/m3/h200/k8_none/seed0 (job 17127259, m3_k8_none_s0): no run.json",
+  "results/m3/h200/k8_tis/seed0 (job 17127261, m3_k8_tis_s0): no run.json",
+  "results/m3/h200/k8_mis/seed0 (job 17127262, m3_k8_mis_s0): no run.json"
+ ],
+ "arms": {
+  "a2_k0": {
+   "seeds": [
+    0
+   ],
+   "n_runs": 1,
+   "n_finished": 1,
+   "config": {
+    "k": 0,
+    "correction": "seq_mis",
+    "policy": "full",
+    "sync_method": "packed",
+    "pause_mode": "keep",
+    "rollout_gpus": 1,
+    "model": "3b",
+    "n_gpus": 2
+   },
+   "gpus": [
+    "NVIDIA H200"
+   ],
+   "metrics": {
+    "wall_s": {
+     "mean": 2349.148387440946,
+     "std": 0.0,
+     "n": 1
+    },
+    "gpu_h": {
+     "mean": 1.305082437467192,
+     "std": 0.0,
+     "n": 1
+    },
+    "step_s_median": {
+     "mean": 23.71752808149904,
+     "std": 0.0,
+     "n": 1
+    },
+    "wait_s_mean": {
+     "mean": 8.425518173994497,
+     "std": 0.0,
+     "n": 1
+    },
+    "train_s_mean": {
+     "mean": 14.956021655034274,
+     "std": 0.0,
+     "n": 1
+    },
+    "sync_s_mean": {
+     "mean": 0.1099440453806892,
+     "std": 0.0,
+     "n": 1
+    },
+    "sync_s_median": {
+     "mean": 0.10626042331568897,
+     "std": 0.0,
+     "n": 1
+    },
+    "samples_per_s": {
+     "mean": 10.897566172006469,
+     "std": 0.0,
+     "n": 1
+    },
+    "tokens_per_s": {
+     "mean": 5319.688644110461,
+     "std": 0.0,
+     "n": 1
+    },
+    "tokens_per_s_per_rollout_gpu": {
+     "mean": 5319.688644110461,
+     "std": 0.0,
+     "n": 1
+    },
+    "steps_per_hour": {
+     "mean": 153.24702429384098,
+     "std": 0.0,
+     "n": 1
+    },
+    "trainer_idle_frac": {
+     "mean": 0.3586626634162037,
+     "std": 0.0,
+     "n": 1
+    },
+    "rollout_blocked_frac": {
+     "mean": 1.1566727005043425,
+     "std": 0.0,
+     "n": 1
+    },
+    "reward_final": {
+     "mean": 0.628125,
+     "std": 0.0,
+     "n": 1
+    },
+    "sampler_kl_mean": {
+     "mean": 0.00024598489317498263,
+     "std": 0.0,
+     "n": 1
+    },
+    "is_masked_frac_mean": {
+     "mean": 0.015104436263414726,
+     "std": 0.0,
+     "n": 1
+    },
+    "is_weight_mean": {
+     "mean": 0.92898127782702,
+     "std": 0.0,
+     "n": 1
+    },
+    "final_acc": {
+     "mean": 0.504,
+     "std": 0.0,
+     "n": 1
+    },
+    "base_acc": {
+     "mean": 0.472,
+     "std": 0.0,
+     "n": 1
+    }
+   },
+   "staleness_mean": {
+    "mean": 0.0,
+    "std": 0.0,
+    "n": 1
+   },
+   "dropped_rate": {
+    "mean": 0.0,
+    "std": 0.0,
+    "n": 1
+   },
+   "final_steps": [
+    100
+   ],
+   "pooled_acc": {
+    "point": 0.504,
+    "lo": 0.46,
+    "hi": 0.548,
+    "n_items": 500,
+    "n_seeds": 1
+   },
+   "runs": [
+    {
+     "arm": "a2_k0",
+     "seed": 0,
+     "path": "results/m3/h200/a2_k0/seed0",
+     "finished": true,
+     "missing": [],
+     "warnings": [],
+     "gpu": "NVIDIA H200",
+     "n_gpus": 2,
+     "k": 0,
+     "correction": "seq_mis",
+     "policy": "full",
+     "sync_method": "packed",
+     "pause_mode": "keep",
+     "rollout_gpus": 1,
+     "model": "3b",
+     "steps_done": 100,
+     "max_steps": 100,
+     "resumes": 0,
+     "lost_s": 0,
+     "wall_s": 2349.148387440946,
+     "elapsed_s": 2412.0277965553105,
+     "gpu_h": 1.305082437467192,
+     "step_s_median": 23.71752808149904,
+     "wait_s_mean": 8.425518173994497,
+     "train_s_mean": 14.956021655034274,
+     "sync_s_mean": 0.1099440453806892,
+     "sync_s_median": 0.10626042331568897,
+     "samples": 25600,
+     "samples_per_s": 10.897566172006469,
+     "tokens": 12496738.0,
+     "tokens_per_s": 5319.688644110461,
+     "tokens_per_s_per_rollout_gpu": 5319.688644110461,
+     "steps_per_hour": 153.24702429384098,
+     "trainer_idle_frac": 0.3586626634162037,
+     "rollout_blocked_frac": 1.1566727005043425,
+     "reward_final": 0.628125,
+     "sampler_kl_mean": 0.00024598489317498263,
+     "is_masked_frac_mean": 0.015104436263414726,
+     "is_weight_mean": 0.92898127782702,
+     "staleness": {
+      "per_step_mean": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "per_step_max": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "hist": {
+       "0": 3200
+      },
+      "source": "summary.queue.staleness_hist",
+      "mean": 0.0,
+      "max": 0,
+      "dropped": 0,
+      "consumed": 3200,
+      "dropped_rate": 0.0
+     },
+     "final_step": 100,
+     "final_acc": 0.504,
+     "base_acc": 0.472,
+     "ttt_acc": {
+      "step": 30,
+      "wall_s": 737.9279903178103,
+      "gpu_h": 0.40995999462100574,
+      "samples": 7680,
+      "base_already_at_target": false
+     },
+     "ttt_reward": {
+      "step": 42,
+      "wall_s": 992.7257643886842,
+      "gpu_h": 0.5515143135492689
+     }
+    }
+   ],
+   "ttt_acc": {
+    "reached": 1,
+    "of": 1,
+    "wall_s": {
+     "mean": 737.9279903178103,
+     "std": 0.0,
+     "n": 1
+    },
+    "gpu_h": {
+     "mean": 0.40995999462100574,
+     "std": 0.0,
+     "n": 1
+    },
+    "step": {
+     "mean": 30.0,
+     "std": 0.0,
+     "n": 1
+    }
+   },
+   "ttt_reward": {
+    "reached": 1,
+    "of": 1,
+    "wall_s": {
+     "mean": 992.7257643886842,
+     "std": 0.0,
+     "n": 1
+    },
+    "gpu_h": {
+     "mean": 0.5515143135492689,
+     "std": 0.0,
+     "n": 1
+    },
+    "step": {
+     "mean": 42.0,
+     "std": 0.0,
+     "n": 1
+    }
+   },
+   "staleness_hist": {
+    "0": 3200
+   }
+  }
+ },
+ "claims": {
+  "E1-a": {
+   "statement": "The async system reaches the target at least 1.4x faster in wall clock than A2 on the same 2 GPUs, with final MATH-500 accuracy within the A2 confidence interval.",
+   "source": "results/m3/h200/summary.json",
+   "headline_arm": null,
+   "a2_arm": "a2_k0",
+   "verdict": "pending: headline async arm has no runs",
+   "evidence": ""
+  },
+  "E1-b": {
+   "statement": "At k = 8, decoupled PPO with masked IS loses less held-out accuracy than no correction.",
+   "source": "results/m3/h200/summary.json",
+   "verdict": "pending: no k=8 arm with correction mis, none",
+   "evidence": ""
+  }
+ },
+ "sweep": {
+  "0": {
+   "seq_mis": 0.504
+  }
+ }
+}

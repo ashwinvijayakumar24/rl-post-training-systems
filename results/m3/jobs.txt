@@ -1,0 +1,16 @@
+# job_id	job_name	out_dir	gpu	gpus	submitted
+17127247	m3_a2_s0	results/m3/h200/a2_k0/seed0	h200	2	2026-12-14T00:33:46-05:00
+17127248	m3_a2_s1	results/m3/h200/a2_k0/seed1	h200	2	2026-12-14T00:33:47-05:00
+17127249	m3_a2_s2	results/m3/h200/a2_k0/seed2	h200	2	2026-12-14T00:33:47-05:00
+17127250	m3_k1_none_s0	results/m3/h200/k1_none/seed0	h200	2	2026-12-14T00:33:47-05:00
+17127251	m3_k1_tis_s0	results/m3/h200/k1_tis/seed0	h200	2	2026-12-14T00:33:47-05:00
+17127252	m3_k1_mis_s0	results/m3/h200/k1_mis/seed0	h200	2	2026-12-14T00:33:47-05:00
+17127253	m3_k2_none_s0	results/m3/h200/k2_none/seed0	h200	2	2026-12-14T00:33:47-05:00
+17127254	m3_k2_tis_s0	results/m3/h200/k2_tis/seed0	h200	2	2026-12-14T00:33:48-05:00
+17127255	m3_k2_mis_s0	results/m3/h200/k2_mis/seed0	h200	2	2026-12-14T00:33:48-05:00
+17127256	m3_k4_none_s0	results/m3/h200/k4_none/seed0	h200	2	2026-12-14T00:33:48-05:00
+17127257	m3_k4_tis_s0	results/m3/h200/k4_tis/seed0	h200	2	2026-12-14T00:33:48-05:00
+17127258	m3_k4_mis_s0	results/m3/h200/k4_mis/seed0	h200	2	2026-12-14T00:33:48-05:00
+17127259	m3_k8_none_s0	results/m3/h200/k8_none/seed0	h200	2	2026-12-14T00:33:49-05:00
+17127261	m3_k8_tis_s0	results/m3/h200/k8_tis/seed0	h200	2	2026-12-14T00:33:49-05:00
+17127262	m3_k8_mis_s0	results/m3/h200/k8_mis/seed0	h200	2	2026-12-14T00:33:49-05:00

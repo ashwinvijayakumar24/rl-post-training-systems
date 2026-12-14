@@ -1,0 +1,8 @@
+# job_id	job_name	out_dir	gpu	gpus	submitted
+17109361	m2_a2_s0	results/m2/h200/a2_k0/seed0	h200	2	2026-12-13T16:23:53-05:00
+17109362	m2_sync_1b	results/m2_sync_v2/h200/1b	h200	2	2026-12-13T16:23:53-05:00
+17109363	m2_sync_3b	results/m2_sync_v2/h200/3b	h200	2	2026-12-13T16:23:53-05:00
+17114287	m2_a2_s0	results/m2/h200/a2_k0/seed0	h200	2	2026-12-13T18:49:33-05:00
+17114288	m2_sync_1b	results/m2_sync_v2/h200/1b	h200	2	2026-12-13T18:49:34-05:00
+17114289	m2_sync_3b	results/m2_sync_v2/h200/3b	h200	2	2026-12-13T18:49:34-05:00
+17127245	m2_a2_s0	results/m2/h200/a2_k0/seed0	h200	2	2026-12-14T00:33:39-05:00

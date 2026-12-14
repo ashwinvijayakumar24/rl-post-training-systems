@@ -72,10 +72,18 @@ def perturb(model, scale: float = 0.1, seed: int = 0) -> None:
             p.mul_(1 + scale * torch.randn(p.shape, generator=g, device="cuda"))
 
 
-async def bench_full(model, engine: HTTPEngine, reps: int, packed: bool, buffer_mb: int | None) -> dict:
+def mode_name(packed: bool, buffer_mb: int | None, num_buffers: int = 2) -> str:
+    if not packed:
+        return "unpacked"
+    return f"packed_{buffer_mb}MB" + ("" if num_buffers == 2 else f"_nb{num_buffers}")
+
+
+async def bench_full(model, engine: HTTPEngine, reps: int, packed: bool, buffer_mb: int | None,
+                     num_buffers: int = 2) -> dict:
     group = await full_weights.init_group([engine], free_port(), packed=packed,
-                                          buffer_bytes=buffer_mb * 2**20 if buffer_mb else None)
-    out = {"mode": f"packed_{buffer_mb}MB" if packed else "unpacked", "pushes": []}
+                                          buffer_bytes=buffer_mb * 2**20 if buffer_mb else None,
+                                          num_buffers=num_buffers)
+    out = {"mode": mode_name(packed, buffer_mb, num_buffers), "num_buffers": num_buffers, "pushes": []}
     gap_before = await logprob_gap(engine, model)
     for rep in range(reps + 1):
         torch.cuda.synchronize()
@@ -164,15 +172,16 @@ async def run(args) -> None:
 
     model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32).cuda()
     perturb(model)  # trainer weights now differ from the server's checkpoint
-    modes = [("unpacked", False, None)] + [(f"packed_{mb}MB", True, mb) for mb in args.buffers_mb]
-    for name, packed, mb in modes:
+    modes = [("unpacked", False, None, 2)] + [(mode_name(True, mb, nb), True, mb, nb)
+                                              for mb in args.buffers_mb for nb in args.num_buffers]
+    for name, packed, mb, nb in modes:
         port = free_port()
         proc = start_server(str(path), gpu=1, port=port, log_path=out / f"server_{name}.log",
                             gpu_memory_utilization=0.5)
         try:
             ready_s = wait_ready(port, proc)
             engine = HTTPEngine(port, tok)
-            r = await bench_full(model, engine, args.reps, packed, mb)
+            r = await bench_full(model, engine, args.reps, packed, mb, nb)
             r["server_ready_s"] = ready_s
             r["summary"] = summarize(r)
             results["modes"][name] = r
@@ -230,6 +239,8 @@ def main() -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--reps", type=int, default=10)
     p.add_argument("--buffers-mb", type=int, nargs="*", default=[64, 256, 1024])
+    p.add_argument("--num-buffers", type=int, nargs="*", default=[2],
+                   help="packed receive buffers (each on its own CUDA stream); 1 = single stream")
     asyncio.run(run(p.parse_args()))
 
 

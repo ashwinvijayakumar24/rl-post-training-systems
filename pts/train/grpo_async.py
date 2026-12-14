@@ -85,7 +85,9 @@ DEFAULTS: dict = {
     "data": {"limit": None, "pass_rate_file": None, "keep_band": [0.1, 0.7]},  # last two: code only
     "policy": "full",  # full | lora
     "lora": {"r": 16, "alpha": 32},
-    "sync": {"method": "packed", "buffer_mb": 1024, "pause_mode": "keep"},  # unpacked | packed | adapter
+    # num_buffers: packed receive buffers, each on its own CUDA stream (vLLM default 2);
+    # 1 keeps every buffer on one stream (see PROGRESS.md M2, NaN after packed pushes)
+    "sync": {"method": "packed", "buffer_mb": 1024, "pause_mode": "keep", "num_buffers": 2},  # unpacked | packed | adapter
     "async": {"k": 0, "rollout_gpus": 1, "max_inflight_per_engine": 64, "queue_capacity": None},
     "grpo": {"prompts_per_step": 32, "num_generations": 8, "max_completion_length": 2048, "temperature": 1.0,
              "learning_rate": 1.0e-6, "weight_decay": 0.0, "max_steps": 100, "micro_tokens": 16384,
@@ -290,7 +292,8 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
 
             sync_group = await full_weights.init_group(
                 engines, free_port(), packed=sc["method"] == "packed",
-                buffer_bytes=sc["buffer_mb"] * 2**20 if sc["method"] == "packed" else None)
+                buffer_bytes=sc["buffer_mb"] * 2**20 if sc["method"] == "packed" else None,
+                num_buffers=int(sc.get("num_buffers", 2)))
         params = [p_ for p_ in model.parameters() if p_.requires_grad]
         opt = torch.optim.AdamW(params, lr=g["learning_rate"], weight_decay=g["weight_decay"])
         sched = make_lr_schedule(opt, g["lr_schedule"], g["max_steps"])

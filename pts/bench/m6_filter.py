@@ -160,9 +160,9 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
             if dump is not None and n_dumped[0] < dump_n:
                 n_dumped[0] += 1
                 for t in trajs:
-                    keep = ("hidden_passed", "submitted", "n_invalid", "n_turns", "tool_calls", "finish_reason",
-                            "turn_finish_reasons", "harness_errors", "hidden_reason", "messages")
-                    dump.write(json.dumps({"id": row["id"], **{k: t.info.get(k) for k in keep}}) + "\n")
+                    fields = ("hidden_passed", "submitted", "n_invalid", "n_turns", "tool_calls", "finish_reason",
+                              "turn_finish_reasons", "harness_errors", "hidden_reason", "messages")
+                    dump.write(json.dumps({"id": row["id"], **{k: t.info.get(k) for k in fields}}) + "\n")
                 dump.flush()
             if keep is not None:
                 from pts.train.code_task import valid_protocol
@@ -198,6 +198,12 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
             await work
         finally:
             dog.cancel()
+            # one failed problem must not leave the others running against a server that
+            # is about to stop (gather does not cancel its children on error): job 17140052
+            # hung in cleanup after an error in one problem
+            if not work.done():
+                work.cancel()
+                await asyncio.gather(work, return_exceptions=True)
             f.close()
             for h in (dump, keep):
                 if h is not None:

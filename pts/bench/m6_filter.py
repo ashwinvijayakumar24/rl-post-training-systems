@@ -8,7 +8,8 @@ one vLLM server on the job's GPU 0, the sandbox on the job's CPUs.
 Outputs in ``--out``:
 
 - ``pass_rates.jsonl``: one line per problem, appended as each finishes:
-  ``id, n, passes, pass_rate, submitted, valid_protocol, turns_mean, tool_calls_mean``.
+  ``id, n, passes, pass_rate, invalid_kinds, submitted, valid_protocol, turns_mean,
+  tool_calls_mean`` (``invalid_kinds``: why episodes broke the protocol, see below).
   The trainer reads it through ``data.pass_rate_file`` and keeps problems with
   ``keep_band[0] <= pass_rate <= keep_band[1]``. A rerun skips ids already in the file,
   so a preempted job resumes where it stopped.
@@ -34,13 +35,39 @@ import numpy as np
 from pts.config import load_config
 
 
+def invalid_kinds(infos) -> dict:
+    """Why episodes were not protocol-valid, counted over turns and episodes:
+
+    - ``no_tag``: a reply without <run_tests/> or <submit/>
+    - ``no_code``: an action with no fenced code block
+    - ``out_of_runs``: asked to run tests after the budget was spent
+    - ``truncated``: a turn hit the token limit (engine finish "length")
+    - ``no_submit``: the episode ended (turns or context) without submitting
+    """
+    c = Counter()
+    for i in infos:
+        for m in i.get("messages") or []:
+            if m.get("role") != "user":
+                continue
+            t = m.get("content", "")
+            if t.startswith("Invalid action: no action tag"):
+                c["no_tag"] += 1
+            elif t.startswith("Invalid action: no ```python"):
+                c["no_code"] += 1
+            elif t.startswith("No test runs left"):
+                c["out_of_runs"] += 1
+        c["truncated"] += sum(r == "length" for r in i.get("turn_finish_reasons") or [])
+        c["no_submit"] += not i.get("submitted")
+    return dict(c)
+
+
 def problem_line(row_id: str, trajs) -> dict:
     from pts.train.code_task import valid_protocol
 
     infos = [t.info for t in trajs]
     n = len(infos)
     passes = sum(bool(i["hidden_passed"]) for i in infos)
-    return {"id": row_id, "n": n, "passes": passes, "pass_rate": passes / n,
+    return {"id": row_id, "n": n, "passes": passes, "pass_rate": passes / n, "invalid_kinds": invalid_kinds(infos),
             "submitted": sum(bool(i["submitted"]) for i in infos),
             "valid_protocol": sum(valid_protocol(i) for i in infos),
             "turns_mean": float(np.mean([i["n_turns"] for i in infos])),
@@ -61,6 +88,7 @@ def summarize_lines(lines: list[dict], band: tuple[float, float], samples: int) 
         "pass_rate_mean": float(np.mean([x["pass_rate"] for x in lines])) if lines else 0.0,
         "passes_histogram": {str(k): hist.get(k, 0) for k in range(samples + 1)},
         "valid_protocol_rate": sum(x["valid_protocol"] for x in lines) / n_ep,
+        "invalid_kinds": dict(sum((Counter(x.get("invalid_kinds") or {}) for x in lines), Counter())),
         "submit_rate": sum(x["submitted"] for x in lines) / n_ep,
         "turns_mean": float(np.mean([x["turns_mean"] for x in lines])) if lines else 0.0,
         "tool_wait_frac": tool / (tool + gen) if tool + gen > 0 else 0.0,
@@ -68,7 +96,7 @@ def summarize_lines(lines: list[dict], band: tuple[float, float], samples: int) 
 
 
 async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], limit: int | None,
-              max_groups: int) -> dict:
+              max_groups: int, dump_n: int = 0) -> dict:
     from transformers import AutoTokenizer
 
     from pts.data import canary_ids, load_split
@@ -112,6 +140,8 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
         engine = HTTPEngine(port, tok, max_concurrency=max_groups * samples)
         sem = asyncio.Semaphore(max_groups)
         f = open(rates_path, "a")
+        dump = open(out / "episodes.jsonl", "a") if dump_n else None
+        n_dumped = [0]
         n_new = 0
 
         async def one(idx: int, row: dict) -> None:
@@ -119,6 +149,13 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
             async with sem:
                 trajs = await rollout(engine, row, samples, cfg["seed"] * 1_000_003 + idx)
             line = problem_line(row["id"], trajs)
+            if dump is not None and n_dumped[0] < dump_n:
+                n_dumped[0] += 1
+                for t in trajs:
+                    keep = ("hidden_passed", "submitted", "n_invalid", "n_turns", "tool_calls", "finish_reason",
+                            "turn_finish_reasons", "messages")
+                    dump.write(json.dumps({"id": row["id"], **{k: t.info.get(k) for k in keep}}) + "\n")
+                dump.flush()
             done[row["id"]] = line
             f.write(json.dumps(line) + "\n")
             f.flush()
@@ -132,6 +169,8 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
             await asyncio.gather(*(one(i, r) for i, r in enumerate(rows) if r["id"] not in done))
         finally:
             f.close()
+            if dump is not None:
+                dump.close()
     finally:
         if engine is not None:
             await engine.close()
@@ -158,10 +197,12 @@ def main(argv=None) -> None:
     p.add_argument("--band", type=float, nargs=2, default=None, help="keep band; default data.keep_band")
     p.add_argument("--limit", type=int, default=None, help="first N problems only (smoke runs)")
     p.add_argument("--max-groups", type=int, default=32, help="problems in flight at once")
+    p.add_argument("--dump-episodes", type=int, default=0,
+                   help="write full transcripts of the first N problems to episodes.jsonl")
     args = p.parse_args(argv)
     cfg = load_config({**DEFAULTS, "task": "code", "filter_gpu_memory_utilization": 0.85}, args.config, args.sets)
     band = tuple(args.band or cfg["data"]["keep_band"])
-    asyncio.run(run(cfg, Path(args.out), args.samples, band, args.limit, args.max_groups))
+    asyncio.run(run(cfg, Path(args.out), args.samples, band, args.limit, args.max_groups, args.dump_episodes))
 
 
 if __name__ == "__main__":

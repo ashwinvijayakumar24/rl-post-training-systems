@@ -438,3 +438,24 @@ def test_pass_rate_file_round_trip(tmp_path):
     kept, counts = ct.filter_by_pass_rate(rows, ct.read_pass_rates(path), (0.1, 0.7))
     assert [r["id"] for r in kept] == ["p1", "p2", "p3", "p4", "p5"]
     assert counts == {"kept": 5, "missing_pass_rate": 1, "below_band": 1, "above_band": 3, "band": [0.1, 0.7]}
+
+
+def test_filter_counts_why_episodes_break_the_protocol():
+    from pts.bench.m6_filter import invalid_kinds, summarize_lines
+
+    infos = [
+        {"submitted": True, "turn_finish_reasons": ["stop", "stop"], "messages": [
+            {"role": "user", "content": "problem"}, {"role": "assistant", "content": "x"},
+            {"role": "user", "content": "Invalid action: no action tag; end your reply with ..."},
+            {"role": "assistant", "content": "y"}]},
+        {"submitted": False, "turn_finish_reasons": ["length"], "messages": [
+            {"role": "user", "content": "No test runs left. Reply with your final code and <submit/>."},
+            {"role": "user", "content": "Invalid action: no ```python code block found."}]},
+    ]
+    k = invalid_kinds(infos)
+    assert k == {"no_tag": 1, "out_of_runs": 1, "no_code": 1, "truncated": 1, "no_submit": 1}
+    lines = [{"id": "a", "n": 2, "passes": 1, "pass_rate": 0.5, "submitted": 1, "valid_protocol": 0,
+              "turns_mean": 2, "tool_calls_mean": 1, "gen_s": 1, "tool_wait_s": 0, "invalid_kinds": k},
+             {"id": "b", "n": 2, "passes": 0, "pass_rate": 0.0, "submitted": 0, "valid_protocol": 0,
+              "turns_mean": 2, "tool_calls_mean": 1, "gen_s": 1, "tool_wait_s": 0}]  # an old line
+    assert summarize_lines(lines, (0.1, 0.7), 2)["invalid_kinds"]["no_tag"] == 1

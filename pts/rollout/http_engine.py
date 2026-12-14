@@ -36,6 +36,9 @@ class Generation:
     latency_s: float = 0.0
 
 
+KEEPALIVE_S = 2.0  # below uvicorn's 5 s keep-alive timeout
+
+
 class HTTPEngine:
     def __init__(self, port: int, tokenizer, host: str = "127.0.0.1", max_concurrency: int = 256):
         self.base = f"http://{host}:{port}"
@@ -47,10 +50,26 @@ class HTTPEngine:
 
     async def _sess(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None))
+            # uvicorn closes a keep-alive connection after 5 s idle; aiohttp keeps one for 15 s.
+            # Reusing a connection the server just closed fails with ServerDisconnectedError
+            # before the request is processed (the first request after loading a checkpoint
+            # for evaluation did this every time). Drop idle connections first.
+            conn = aiohttp.TCPConnector(keepalive_timeout=KEEPALIVE_S)
+            self._session = aiohttp.ClientSession(connector=conn, timeout=aiohttp.ClientTimeout(total=None))
         return self._session
 
     async def post(self, path: str, json: dict | None = None, params: dict | None = None) -> dict:
+        for attempt in range(2):
+            try:
+                return await self._post_once(path, json, params)
+            except aiohttp.ServerDisconnectedError:
+                # a stale pooled connection, closed by the server before the request was sent;
+                # a second failure means the server really is gone
+                if attempt:
+                    raise
+        raise AssertionError("unreachable")
+
+    async def _post_once(self, path: str, json: dict | None, params: dict | None) -> dict:
         s = await self._sess()
         async with s.post(self.base + path, json=json, params=params) as r:
             body = await r.text()

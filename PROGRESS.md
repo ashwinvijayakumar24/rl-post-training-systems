@@ -118,6 +118,11 @@ this run finished without error.
 - Trainer idle 19% of training time (tiny batch; not a performance number).
 - Source: `results/smoke/async_k1_full_h200/`.
 
+**LoRA async, k=1, passed (2026-12-13, job 17114284, 2x H200, 1B, r16 adapter sync).**
+Four steps, adapter pushed each step in 0.05-0.06 s, `sampler_kl_est` within ±0.0007,
+staleness exactly 1, clean exit. This run also carried the per-version `cache_salt`.
+Source: `results/smoke/async_k1_lora_h200/`.
+
 ## Infrastructure notes
 
 - PACE queues were deep on 2026-12-12 (182 pending jobs on H100, 365 on H200). Debug

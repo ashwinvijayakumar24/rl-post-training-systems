@@ -70,6 +70,7 @@ def problem_line(row_id: str, trajs) -> dict:
     return {"id": row_id, "n": n, "passes": passes, "pass_rate": passes / n, "invalid_kinds": invalid_kinds(infos),
             "submitted": sum(bool(i["submitted"]) for i in infos),
             "valid_protocol": sum(valid_protocol(i) for i in infos),
+            "harness_errors": sum(int(i.get("harness_errors", 0)) for i in infos),
             "turns_mean": float(np.mean([i["n_turns"] for i in infos])),
             "tool_calls_mean": float(np.mean([i["tool_calls"] for i in infos])),
             "gen_s": float(sum(i["gen_s"] for i in infos)), "tool_wait_s": float(sum(i["tool_wait_s"] for i in infos))}
@@ -90,6 +91,7 @@ def summarize_lines(lines: list[dict], band: tuple[float, float], samples: int) 
         "valid_protocol_rate": sum(x["valid_protocol"] for x in lines) / n_ep,
         "invalid_kinds": dict(sum((Counter(x.get("invalid_kinds") or {}) for x in lines), Counter())),
         "submit_rate": sum(x["submitted"] for x in lines) / n_ep,
+        "harness_errors": sum(x.get("harness_errors", 0) for x in lines),
         "turns_mean": float(np.mean([x["turns_mean"] for x in lines])) if lines else 0.0,
         "tool_wait_frac": tool / (tool + gen) if tool + gen > 0 else 0.0,
     }
@@ -153,7 +155,7 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
                 n_dumped[0] += 1
                 for t in trajs:
                     keep = ("hidden_passed", "submitted", "n_invalid", "n_turns", "tool_calls", "finish_reason",
-                            "turn_finish_reasons", "messages")
+                            "turn_finish_reasons", "harness_errors", "hidden_reason", "messages")
                     dump.write(json.dumps({"id": row["id"], **{k: t.info.get(k) for k in keep}}) + "\n")
                 dump.flush()
             done[row["id"]] = line

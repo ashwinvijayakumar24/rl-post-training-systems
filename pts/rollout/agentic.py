@@ -215,6 +215,9 @@ async def run_code_episode(engine: EpisodeEngine, problem: CodeProblem, sandbox:
         "final_code": res.final_code,
         "messages": res.messages,
         "audit_events": sorted(res.hidden.audit_events) if res.hidden else [],
+        # sandbox runs that reported nothing: an infrastructure failure scores as a fail
+        "harness_errors": int(res.info.get("harness_errors", 0)),
+        "hidden_reason": res.info.get("hidden_reason", ""),
     }
     traj = build_trajectory(group_id or problem.id, prompt, segments, res.reward,
                             policy_version=versions[0] if versions else engine.version, info=info)

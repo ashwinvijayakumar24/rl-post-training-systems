@@ -202,6 +202,7 @@ class CodeEpisode:
         self.submitted = False
         self.done = False
         self.tool_wait_s = 0.0
+        self.harness_errors = 0  # grades where the harness reported nothing (see GradeResult)
 
     async def step(self, model_text: str) -> StepOutput:
         if self.done:
@@ -233,6 +234,7 @@ class CodeEpisode:
             g = await grade(self.sandbox, self.code, self.problem.public_tests, per_test_s=self.per_test_s,
                             stop_on="timeout")
             self.tool_wait_s += asyncio.get_running_loop().time() - t0
+            self.harness_errors += g.harness_error
             obs = format_feedback(self.problem.public_tests, g)
 
         if self.turns >= self.max_turns:
@@ -265,7 +267,9 @@ class CodeEpisode:
             tool_wait_s=self.tool_wait_s,
             messages=self.messages,
             hidden=hidden,
-            info={"canary": self.problem.canary, "problem_id": self.problem.id},
+            info={"canary": self.problem.canary, "problem_id": self.problem.id,
+                  "harness_errors": self.harness_errors + sum(bool(x and x.harness_error) for x in (hidden, public)),
+                  "hidden_reason": hidden.reason if hidden else ""},
         )
 
 

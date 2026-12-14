@@ -31,6 +31,7 @@ _HERE = Path(__file__).parent
 HARNESS_SRC = (_HERE / "_harness.py").read_text()
 RUNNER_SRC = (_HERE / "_runner.py").read_text()
 DEFAULT_PER_TEST_S = 4.0
+NO_RECORD = "no verified result from the harness"
 _HARNESS_OVERHEAD_S = 3.0
 
 
@@ -65,6 +66,13 @@ class GradeResult:
     exec: ExecResult
     reason: str = ""
     audit_events: set[str] = field(default_factory=set)
+
+    @property
+    def harness_error(self) -> bool:
+        """No test produced a verified record: the harness never ran or died before
+        reporting (an infrastructure failure or a crash of the whole process), not a
+        verdict on the code's answers."""
+        return bool(self.results) and all(r.error == NO_RECORD for r in self.results)
 
     @property
     def frac_passed(self) -> float:
@@ -116,7 +124,7 @@ def parse_harness_output(stdout: str, nonce: str, n_tests: int) -> tuple[list[Te
                 by_index[i] = TestResult(
                     index=i, passed=rec.get("passed") is True, got=rec.get("got"),
                     error=rec.get("error"), audit_events=list(rec.get("audit") or []))
-    results = [by_index.get(i, TestResult(i, False, error="no verified result from the harness"))
+    results = [by_index.get(i, TestResult(i, False, error=NO_RECORD))
                for i in range(n_tests)]
     return results, final
 
@@ -145,6 +153,11 @@ async def grade(sandbox: Sandbox, code: str, tests: list[TestCase], *,
     passed = final and n_passed == len(tests)
     if passed:
         reason = "all tests passed"
+    elif not any(r.error != NO_RECORD for r in results):
+        tail = " ".join(res.stderr.strip().splitlines()[-2:])[-300:]
+        how = "timed out" if res.timed_out else f"exit code {res.exit_code}"
+        reason = f"harness produced no results ({how}, exit code {res.exit_code}, {res.wall_s:.1f}s" + \
+                 (f"): {tail}" if tail else ")")
     elif res.timed_out:
         reason = "harness timed out"
     elif not final and n_passed == len(tests):
@@ -158,6 +171,8 @@ async def grade(sandbox: Sandbox, code: str, tests: list[TestCase], *,
 def format_feedback(tests: list[TestCase], g: GradeResult, max_chars: int = 2000) -> str:
     """Human-readable test report, used as the environment's reply to ``run_tests``."""
     lines = [f"{g.n_passed}/{g.n_tests} public tests passed."]
+    if g.harness_error:  # say why, once, instead of the same line per test
+        return lines[0] + f"\nThe tests did not run: {g.reason}."
     for t, r in zip(tests, g.results, strict=True):
         if r.passed:
             lines.append(f"PASS: {t.as_assert()}")

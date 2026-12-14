@@ -127,3 +127,27 @@ moves by 1-2 points between checkpoints), so the first checkpoint at or above 0.
 noisy time. The report gives both times to target, with the training-reward time as the
 steadier of the two, and the E1-a verdict uses the accuracy target as pre-registered.
 Analysis: `python -m pts.analysis.m3_async results/m3/h200 --target-acc 0.493 --target-reward 0.558`.
+
+## D15. M6 starts RL from a short SFT warm-up on the base model's own valid transcripts
+PLAN 5.2: "If fewer than half of episodes produce a valid action sequence, do a short SFT
+warm-up." In the M6 filter (Llama 3.2 3B, multi-turn protocol, 8 samples per problem, the
+first 1013 problems with the fixed sandbox), 18.5% of episodes were protocol-valid, while
+46% passed the hidden tests and 67% submitted. The violations are almost all one habit:
+a reply that ends after the code block with no action tag (10,629 such turns in 8,104
+episodes), plus near-miss tags such as `</run_tests/>` or `# run_tests/`. So the model
+can do the task but not the format; RL from the base model would spend its first steps
+learning the tag, and M6's protocol/correctness split would be dominated by it.
+
+The warm-up (`pts/train/sft_warmup.py`):
+- **Data:** the filter's protocol-valid, passing transcripts (`--keep-valid`), only from
+  problems the base model solves more than 70% of the time. Those are outside the RL band
+  (10-70%), so the warm-up never shows the solution of a problem RL trains on.
+- **Size:** 400 transcripts, at most one per problem, 2 epochs, AdamW lr 1e-5, 16
+  sequences per step (50 steps). Small on purpose: teach the format, not new skills.
+- **Tokens:** the rollout's own layout (`ChatTurns`); loss on assistant turns only.
+- **Check:** before M6, rerun the filter with the warmed-up model on 256 RL-band problems
+  (`--band-from`) and compare protocol validity and pass rate with the base model on the
+  same problems. M6 proceeds if validity is at least 0.5 and the pass rate did not drop.
+- **What stays fixed:** the RL problem set is still the base model's 10-70% band, and the
+  M6 "base" evaluation is the warmed-up model (the RL gain is measured from RL's own start;
+  the warm-up's effect is reported separately from the check above).

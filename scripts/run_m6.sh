@@ -30,12 +30,20 @@ mkdir -p logs
 
 # 1. Base-model pass rates over the train split (multi-turn protocol, 8 samples each).
 #    Resumable: if it is preempted, resubmit just this line and it skips finished problems.
-fid=$(sbatch --parsable $FILT --job-name=m6_filter scripts/slurm/job.sbatch pts.bench.m6_filter \
-  --config configs/code_multi.yaml --out $FILTER_OUT --samples 8 \
-  --set sandbox.concurrency=24 --set filter_gpu_memory_utilization=0.85)
-echo "filter job $fid"
-DEP="--dependency=afterok:$fid"
-RATES="--set data.pass_rate_file=$FILTER_OUT/pass_rates.jsonl"
+#    SKIP_FILTER=1: the filter already ran (results/m6/filter/pass_rates.jsonl exists).
+# MODEL: the policy to start RL from, e.g. MODEL=Llama-3.2-3B-Instruct-pts-sft after the SFT
+#    warm-up (pts/train/sft_warmup.py, DECISIONS.md D15). The RL problems stay the base
+#    model's 10-70% band either way.
+MODEL=${MODEL:-3b}
+DEP=""
+if [[ ${SKIP_FILTER:-0} != 1 ]]; then
+  fid=$(sbatch --parsable $FILT --job-name=m6_filter scripts/slurm/job.sbatch pts.bench.m6_filter \
+    --config configs/code_multi.yaml --out $FILTER_OUT --samples 8 --keep-valid \
+    --set sandbox.concurrency=24 --set filter_gpu_memory_utilization=0.85)
+  echo "filter job $fid"
+  DEP="--dependency=afterok:$fid"
+fi
+RATES="--set data.pass_rate_file=$FILTER_OUT/pass_rates.jsonl --set model=$MODEL"
 
 # 2. Multi-turn and single-turn arms, 3 seeds each, after the filter succeeds.
 for seed in 0 1 2; do

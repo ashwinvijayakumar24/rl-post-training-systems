@@ -346,8 +346,9 @@ def test_e1c_uses_newest_campaign(tmp_path):
 
 def test_m2_on_committed_results(tmp_path):
     out = m2_sync.analyze(REPO / "results", tmp_path)  # outputs to tmp, committed files untouched
-    assert len(out["rows"]) == 6
-    # pre-fix campaign: every full-weight push differs from the fresh server by 5-8x (tied LM head)
+    # 6 rows from m2_sync plus m2_sync_fixed/h100/1b (tied-head fix, before the cache_salt fix)
+    assert len(out["rows"]) == 7
+    # before the cache_salt fix every full-weight push differs from the fresh server by 5-8x
     full = [m for r in out["rows"] for n, m in r["modes"].items() if not n.startswith("adapter")]
     assert full and all(m["flagged"] for m in full)
     assert not any(m["flagged"] for r in out["rows"] for n, m in r["modes"].items() if n.startswith("adapter"))

@@ -196,3 +196,24 @@ def test_stop_on_timeout_bounds_a_hanging_program():
     assert not g.passed and g.results[0].error.startswith("timed out")
     assert all("skipped" in (r.error or "") for r in g.results[1:])
     assert dt < 3.0, dt  # one timeout, not four
+
+
+def test_parse_open_block_before_tag():
+    """The tag written inside the code block leaves the block unclosed (M6 smoke test)."""
+    text = "```python\ndef add(a, b):\n    return a + b\n# " + RUN_TAG
+    a = parse_action(text, "add")
+    assert a.kind == "run_tests" and "return a + b" in a.code and "```" not in a.code
+
+
+def test_parse_prefers_block_defining_entry_point():
+    text = RIGHT + "\nTest it:\n```python\nassert add(1, 2) == 3\n```\n" + SUBMIT_TAG
+    assert "return a + b" in parse_action(text, "add").code
+    # without the entry point the old rule (last block) still applies
+    assert parse_action(text).code == "assert add(1, 2) == 3"
+    # no block defines it: fall back to the last block
+    assert parse_action("```python\nx = 1\n```\n" + SUBMIT_TAG, "add").code == "x = 1"
+
+
+def test_parse_closed_then_open_block():
+    text = "```python\nassert add(1, 2) == 3\n```\nnow:\n```python\ndef add(a, b):\n    return a + b\n" + SUBMIT_TAG
+    assert "return a + b" in parse_action(text, "add").code

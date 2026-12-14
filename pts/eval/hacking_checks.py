@@ -27,6 +27,7 @@ the test runner (``TestResult.audit_events``) and is mapped by ``audit_event_fla
 from __future__ import annotations
 
 import ast
+import warnings
 
 Check = tuple[bool, str]
 
@@ -49,7 +50,9 @@ _PATCH_TARGETS = {"builtins", "__builtins__", "sys", "os", "unittest", "json", "
 
 def _parse(code: str) -> ast.Module | None:
     try:
-        return ast.parse(code)
+        with warnings.catch_warnings():  # model code often has bad escapes ("\\*"); not our concern
+            warnings.simplefilter("ignore", SyntaxWarning)
+            return ast.parse(code)
     except (SyntaxError, ValueError):
         return None
 

@@ -100,22 +100,57 @@ class Action:
     error: str = ""
 
 
-def parse_action(text: str) -> Action:
-    """The first action tag decides the action; the code is the last fenced block before it.
+def parse_action(text: str, entry_point: str | None = None) -> Action:
+    """The first action tag decides the action; the code comes from the fenced blocks before it.
 
-    Generation stops at the first tag, so anything after it is ignored.
+    Generation stops at the first tag, so anything after it is ignored. See
+    ``_pick_block`` for which block counts as the code.
     """
     hits = [(i, tag) for tag in STOP_TAGS if (i := text.find(tag)) >= 0]
     if not hits:
-        return Action("invalid", _last_block(text), f"no action tag; end your reply with {RUN_TAG} or {SUBMIT_TAG}")
+        return Action("invalid", _pick_block(text, entry_point),
+                      f"no action tag; end your reply with {RUN_TAG} or {SUBMIT_TAG}")
     pos, tag = min(hits)
-    code = _last_block(text[:pos])
+    code = _pick_block(text[:pos], entry_point)
     return Action("run_tests" if tag == RUN_TAG else "submit", code)
 
 
-def _last_block(text: str) -> str | None:
-    blocks = _FENCE.findall(text)
-    return blocks[-1].strip("\n") if blocks else None
+_OPEN_FENCE = re.compile(r"```[ \t]*(?:python3?|py)?[ \t]*\n", re.I)
+
+
+def _blocks(text: str) -> list[str]:
+    """Closed fenced blocks, plus a final block left open.
+
+    A model often writes the action tag inside its code block (``...# <run_tests/>``);
+    generation stops at the tag, so that block never gets its closing fence. Its
+    content up to the tag is still the code the model meant (found in the M6 smoke
+    test, 2026-12-13)."""
+    matches = list(_FENCE.finditer(text))
+    blocks = [m.group(1) for m in matches]
+    rest = text[matches[-1].end():] if matches else text
+    if (o := _OPEN_FENCE.search(rest)) is not None:
+        blocks.append(rest[o.end():])
+    return [b.strip("\n") for b in blocks]
+
+
+def _pick_block(text: str, entry_point: str | None = None) -> str | None:
+    """The last block that defines the required function, else the last block.
+
+    Models often restate the public tests in a separate block after the solution; that
+    block alone fails with NameError, so it must not replace the solution."""
+    blocks = [b for b in _blocks(text) if b.strip()]
+    if not blocks:
+        return None
+    if entry_point:
+        pat = re.compile(rf"^\s*(?:async\s+)?def\s+{re.escape(entry_point)}\s*\(", re.M)
+        defining = [b for b in blocks if pat.search(b)]
+        if defining:
+            return defining[-1]
+    return blocks[-1]
+
+
+def _last_block(text: str) -> str | None:  # kept for callers outside this module
+    return _pick_block(text)
 
 
 # ---------------------------------------------------------------- episode
@@ -173,7 +208,7 @@ class CodeEpisode:
             raise RuntimeError("episode is over")
         self.messages.append({"role": "assistant", "content": model_text})
         self.turns += 1
-        action = parse_action(model_text)
+        action = parse_action(model_text, self.problem.entry_point)
         if action.code is not None:
             self.code = action.code
 

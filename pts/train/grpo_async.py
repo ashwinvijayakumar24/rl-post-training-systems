@@ -217,10 +217,11 @@ async def verify_push(model, engines, version: int, nonfinite: list[str]) -> dic
     return out
 
 
-async def _batch_or_rollout_error(queue, n: int, version: int, ctl, preempt=None) -> list:
+async def _batch_or_rollout_error(queue, n: int, version: int, ctl, preempt=None, died=None) -> list:
     """Wait for a batch, but fail fast if rollouts died. A failed group never reaches the
     queue, so waiting on the queue alone hangs until the job's time limit (async smoke
-    job 17081729 did exactly that). A stop signal also ends the wait (``rs.Preempted``)."""
+    job 17081729 did exactly that). A stop signal also ends the wait (``rs.Preempted``), and
+    so does a rollout error caused by a vLLM server that exited (``died()`` true)."""
     get = asyncio.ensure_future(queue.get_batch(n, version))
     while True:
         done, _ = await asyncio.wait({get}, timeout=2.0)
@@ -231,6 +232,9 @@ async def _batch_or_rollout_error(queue, n: int, version: int, ctl, preempt=None
             raise rs.Preempted(preempt.requested)
         if ctl.error is not None:
             get.cancel()
+            if died is not None and preempt is not None and died():
+                preempt.trigger("SERVER_DIED")
+                raise rs.Preempted(preempt.requested)
             raise RuntimeError(f"rollout failed: {ctl.error!r}") from ctl.error
 
 
@@ -303,6 +307,10 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                                 max_lora_rank=cfg["lora"]["r"], max_loras=k + 3, seed=cfg["seed"] + i,
                                 extra=list(cfg["server"].get("extra_args") or []))
             servers.append((proc, port))
+
+        def server_died() -> list[int]:
+            """Indices of vLLM servers whose process has exited."""
+            return [i for i, (p, _) in enumerate(servers) if hasattr(p, "poll") and p.poll() is not None]
         for proc, port in servers:
             wait_ready(port, proc)
             # a code group is G concurrent episodes, each sending one request per turn
@@ -438,7 +446,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
             for step in range(start_step + 1, g["max_steps"] + 1) if not train_done else ():
                 ts = time.perf_counter()
                 try:
-                    groups = await _batch_or_rollout_error(queue, B, version, ctl, preempt)
+                    groups = await _batch_or_rollout_error(queue, B, version, ctl, preempt, server_died)
                 except rs.Preempted:
                     await stop_for_signal(step - 1)  # the model is consistent at step - 1
                 tw = time.perf_counter()
@@ -466,6 +474,8 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                 except Exception:
                     # Slurm's SIGTERM reaches the vLLM servers too, so after preemption the
                     # push fails. The trained step is still in the model: save it.
+                    if not preempt.requested and server_died():
+                        preempt.trigger("SERVER_DIED")
                     if not preempt.requested:
                         raise
                     print("[resume] weight push failed after a stop signal; saving this step", flush=True)
@@ -576,6 +586,18 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                 print("eval", name, res, flush=True)
         except rs.Preempted as e:
             print(f"[resume] stopping for resubmission ({e}); in-flight rollouts are discarded", flush=True)
+            await ctl.stop(drain=False)
+            ctl_task.cancel()
+            writer.finish("preempted")
+            return rs.EXIT_REQUEUE
+        except Exception:
+            # any other failure with a dead server (e.g. during evaluation): the last checkpoint
+            # is on disk, so a fresh job with new servers continues from it
+            dead = server_died()
+            if not dead:
+                raise
+            traceback.print_exc()
+            print(f"[resume] vLLM server(s) {dead} exited; stopping for resubmission", flush=True)
             await ctl.stop(drain=False)
             ctl_task.cancel()
             writer.finish("preempted")

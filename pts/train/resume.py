@@ -210,7 +210,10 @@ class Preemption:
     flags, so they are safe to run between any two bytecodes of the trainer."""
 
     def __init__(self, term_budget_s: float = 1800, usr1_budget_s: float = 600):
-        self.budgets = {"SIGTERM": term_budget_s, "SIGUSR1": usr1_budget_s}
+        # SERVER_DIED: a vLLM server exited under the trainer (an outside signal killed both
+        # servers of two jobs on 2026-12-13); the trainer itself is fine, so it saves and
+        # hands off to a fresh job with new servers
+        self.budgets = {"SIGTERM": term_budget_s, "SIGUSR1": usr1_budget_s, "SERVER_DIED": 600.0}
         self.requested: str | None = None
         self.deadline: float = float("inf")
         self._prev: dict = {}

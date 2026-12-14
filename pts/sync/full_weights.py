@@ -43,6 +43,12 @@ async def init_group(engines: list, master_port: int, packed: bool, buffer_bytes
 
 
 def _send(group: dict, named_tensors: list) -> None:
+    # The tensors were made by kernels queued on the trainer's stream (the optimizer step,
+    # the bf16 casts) that may still be running. _send runs in a worker thread, and the
+    # packed producer copies on its own streams, so nothing orders those copies after the
+    # kernels: without this, a push could send memory not yet written. That was the 3B
+    # NaN of 2026-12-13 (any probe that synchronized before the push made it disappear).
+    torch.cuda.synchronize()
     comm = group["comm"]
     if group["packed"]:
         from vllm.distributed.weight_transfer.packed_tensor import packed_nccl_broadcast_producer

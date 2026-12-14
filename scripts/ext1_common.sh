@@ -39,9 +39,14 @@ if [[ $MODE == lora ]]; then
   COMMON+=(--set policy=lora --set sync.method=adapter --set grpo.learning_rate=1e-5)
 fi
 
+# Nodes whose GPUs were seen thermally throttling (pts/obs/gpu_telemetry.py): on
+# 2026-12-14 both H200s of atl1-1-02-014-9-0 ran at 345-645 MHz (max 1980) at 86-89 C,
+# reason "SW thermal slowdown", which tripled step time. Override with EXCLUDE_NODES=.
+EXCLUDE_NODES=${EXCLUDE_NODES-atl1-1-02-014-9-0}
+
 slurm_resources() {  # $1 = number of GPUs
   local n=$1
-  echo "--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:$n --cpus-per-task=$((CPG * n)) --mem=$((MPG * n))G --time=${JOB_TIME:-08:00:00}"
+  echo "--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:$n --cpus-per-task=$((CPG * n)) --mem=$((MPG * n))G --time=${JOB_TIME:-08:00:00}${EXCLUDE_NODES:+ --exclude=$EXCLUDE_NODES}"
 }
 
 # Preemption. Checkpoint/resume support in the trainers and job script is being added

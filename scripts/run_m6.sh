@@ -20,7 +20,8 @@ case $GPU in
   h100|h200) ;;
   *) echo "full-weight 3B needs an 80 GB GPU: h100 or h200 (see header for LoRA)" >&2; exit 1 ;;
 esac
-TRAIN="--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:2 --cpus-per-task=16 --mem=160G --time=08:00:00"
+EXCLUDE_NODES=${EXCLUDE_NODES-atl1-1-02-014-9-0}  # thermally throttling GPUs (scripts/ext1_common.sh)
+TRAIN="--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:2 --cpus-per-task=16 --mem=160G --time=08:00:00${EXCLUDE_NODES:+ --exclude=$EXCLUDE_NODES}"
 # Preemption and the 8 h limit: job.sbatch checkpoints on USR1/TERM and submits a
 # continuation with exactly these flags (PTS_SBATCH_ARGS; DECISIONS.md D12).
 SIG="--signal=B:USR1@900"

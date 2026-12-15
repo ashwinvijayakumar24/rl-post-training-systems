@@ -1,0 +1,13 @@
+# job_id	job_name	out_dir	gpu	gpus	submitted
+17166064	m4_a5_k1_none_s0	results/m4/h200/a5_k1_none_r3/seed0	h200	4	2026-12-14T19:20:16-05:00
+17166065	m4_a2_r3_s0	results/m4/h200/a2_k0_r3/seed0	h200	4	2026-12-14T19:20:16-05:00
+17166066	m4_a6_unpacked_s0	results/m4/h200/a6_k1_none_unpacked/seed0	h200	2	2026-12-14T19:20:16-05:00
+17166067	m4_a6_adapter_s0	results/m4/h200/a6_k1_none_adapter/seed0	h200	2	2026-12-14T19:20:16-05:00
+17166068	m4_a7_wait_s0	results/m4/h200/a7_k1_none_wait/seed0	h200	2	2026-12-14T19:20:16-05:00
+# 2026-12-14 20:45 and 22:40: the five jobs above were cancelled while still queued and resubmitted
+# (same arguments) so they would carry the fixed job.sbatch (2fc4822, then 65d817a). Jobs that ran:
+17172436	m4_a5_k1_none_s0	results/m4/h200/a5_k1_none_r3/seed0	h200	4	2026-12-14T22:40
+17172437	m4_a2_r3_s0	results/m4/h200/a2_k0_r3/seed0	h200	4	2026-12-14T22:40
+17172438	m4_a6_unpacked_s0	results/m4/h200/a6_k1_none_unpacked/seed0	h200	2	2026-12-14T22:40
+17172439	m4_a6_adapter_s0	results/m4/h200/a6_k1_none_adapter/seed0	h200	2	2026-12-14T22:40
+17172440	m4_a7_wait_s0	results/m4/h200/a7_k1_none_wait/seed0	h200	2	2026-12-14T22:40

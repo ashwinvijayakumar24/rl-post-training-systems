@@ -63,6 +63,10 @@ from pts.eval.bootstrap import paired_diff_ci, bootstrap_ci
 
 REWARD_WINDOW = 10
 TARGET_FRAC = 0.9
+# DECISIONS.md D14: the E1-a targets for 3B on MATH-500, frozen before the main runs. The
+# derived rule (TARGET_FRAC x A2's final accuracy) falls below the base model there.
+D14_TARGET_ACC = 0.493
+D14_TARGET_REWARD = 0.558
 N_BOOT = 10000
 
 # Categorical colors in fixed order (dataviz reference palette); entities keep their color.

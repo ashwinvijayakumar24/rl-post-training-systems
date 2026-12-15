@@ -106,13 +106,14 @@ def claim_e1c_e2e(summaries: dict, roles: dict, runs: dict, source: str) -> dict
 
 
 def analyze(root: Path, m3_root: Path, headline: str | None = None, target_acc: float | None = None,
-            results: Path = Path("results"), manifest: Path | None = None) -> dict:
+            results: Path = Path("results"), manifest: Path | None = None,
+            target_reward: float | None = None) -> dict:
     root, m3_root = Path(root), Path(m3_root)
     runs = {f"m3:{a}": r for a, r in ar.discover(m3_root).items()}
     runs.update(ar.discover(root))
     raw = {a: ar.arm_summary(r, None, None) for a, r in runs.items()}
     a2 = pick_a2({a: s for a, s in raw.items() if a.startswith("m3:")})
-    tg = ar.targets(runs[a2], target_acc, None) if a2 else {}
+    tg = ar.targets(runs[a2], target_acc, target_reward) if a2 else {}
     ta = tg.get("acc", {}).get("value")
     summaries = {a: ar.arm_summary(r, ta, None) for a, r in runs.items()}
     head, how = pick_headline({a: s for a, s in summaries.items() if a.startswith("m3:")},
@@ -242,12 +243,16 @@ def main(argv=None) -> None:
     p.add_argument("root")
     p.add_argument("--m3", required=True, help="M3 root on the same GPU type, e.g. results/m3/h100")
     p.add_argument("--headline", default=None, help="headline arm directory name in the M3 root")
-    p.add_argument("--target-acc", type=float, default=None)
+    p.add_argument("--target-acc", type=float, default=ar.D14_TARGET_ACC,
+                   help="frozen MATH-500 accuracy target (default: DECISIONS.md D14). Without it the "
+                        "derived target sits below the base model and every time to target is 0")
+    p.add_argument("--target-reward", type=float, default=ar.D14_TARGET_REWARD,
+                   help="frozen reward target (default: DECISIONS.md D14)")
     p.add_argument("--results", default="results", help="where results/m2_sync*/ live")
     p.add_argument("--manifest", default=None)
     a = p.parse_args(argv)
     out = analyze(Path(a.root), Path(a.m3), a.headline, a.target_acc, Path(a.results),
-                  Path(a.manifest) if a.manifest else None)
+                  Path(a.manifest) if a.manifest else None, a.target_reward)
     print((Path(a.root) / "summary.md").read_text())
     for k, c in out["claims"].items():
         print(f"{k}: {c['verdict']}")

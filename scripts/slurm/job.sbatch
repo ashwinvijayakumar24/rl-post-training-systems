@@ -198,17 +198,23 @@ while true; do
 done
 echo "[job] $MODULE exited with $RC at $(date -Is)"
 
-# Preemption can break the trainer before this shell gets its SIGTERM: Slurm tears down
+# Preemption can break the trainer before this shell gets any signal: Slurm tears down
 # the job's private /tmp first, the sandbox's working directories vanish and the trainer
-# fails with an ordinary error (M6 job 17162594, during evaluation). If Slurm says this
-# job is being preempted, treat the failure as the preemption's doing and resubmit; the
-# trainer's restart guard still refuses a run that keeps failing at the same step.
+# fails with an ordinary error (M6 job 17162594, during evaluation). If Slurm says the
+# job is no longer simply RUNNING, or the job's /tmp is gone, treat the failure as the
+# teardown's doing and resubmit. The state is not always PREEMPTED yet: job 17167750 was
+# torn down (its /tmp removed, its vLLM server sent SIGTERM) with no signal to this shell
+# and no PREEMPTED state 5 s later. A genuine crash leaves the job RUNNING with /tmp
+# intact. The trainer's restart guard still refuses a run that keeps failing at one step.
 if [ "$RC" -ne 0 ] && [ "$RC" -ne "$EXIT_REQUEUE" ] && [ "$RC" -ne 3 ] && [ -z "$GOT_SIGNAL" ] \
     && [ -n "${SLURM_JOB_ID:-}" ]; then
   sleep 5  # time for the signal to arrive, or for Slurm to record the state
   ST=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -oE "JobState=[A-Z_]+" | head -1 | cut -d= -f2)
-  if [ -n "$GOT_SIGNAL" ] || [ "$ST" = PREEMPTED ]; then
-    echo "[job] exit $RC while the job is being preempted (state ${ST:-?}): resubmitting"
+  TMP_OK=1
+  PROBE=$(mktemp -d "${PTS_TMP_PROBE:-/tmp}/pts-probe-XXXXXX" 2>/dev/null) && rmdir "$PROBE" || TMP_OK=0
+  echo "[job] after exit $RC: job state ${ST:-unknown}, /tmp usable: $TMP_OK"
+  if [ -n "$GOT_SIGNAL" ] || { [ -n "$ST" ] && [ "$ST" != RUNNING ]; } || [ "$TMP_OK" = 0 ]; then
+    echo "[job] exit $RC while the job is being torn down (state ${ST:-?}, /tmp usable: $TMP_OK): resubmitting"
     GOT_SIGNAL=${GOT_SIGNAL:-PREEMPTED}
     RC=$EXIT_REQUEUE
   fi

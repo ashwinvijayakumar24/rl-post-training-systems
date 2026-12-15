@@ -556,9 +556,12 @@ def _stub(path: Path, body: str) -> None:
     ("done", 0, False, False, 0),  # finished: nothing to do
     ("crash", 0, False, False, 1),  # an ordinary error, job not preempted: no continuation
     ("crash:PREEMPTED", 0, True, False, 0),  # error caused by a preemption Slurm already recorded
+    ("crash:COMPLETING", 0, True, False, 0),  # job already ending, state not PREEMPTED yet
+    ("crash:RUNNING:notmp", 0, True, False, 0),  # /tmp torn down while the job still shows RUNNING
 ])
 def test_job_script_resubmission(tmp_path, mode, restart, expect_submit, expect_cancel, expect_rc):
     mode, _, job_state = mode.partition(":")
+    job_state, _, tmp_flag = job_state.partition(":")  # "notmp": the job's /tmp has been removed
     stub = tmp_path / "bin"
     stub.mkdir()
     out = tmp_path / "out"
@@ -573,6 +576,7 @@ def test_job_script_resubmission(tmp_path, mode, restart, expect_submit, expect_
     env = {**{k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "PTS_"))},
            "PATH": f"{stub}:{os.environ['PATH']}", "STUB": str(stub), "MODE": mode, "OUTDIR": str(out),
            "JOBSTATE": job_state or "RUNNING",
+           "PTS_TMP_PROBE": str(tmp_path / ("gone" if tmp_flag == "notmp" else "")),
            "PY": str(stub / "python"), "REPO": str(ROOT), "PTS_RESTART": str(restart), "SLURM_JOB_ID": "1",
            "SLURM_JOB_NAME": "pts", "SLURM_JOB_PARTITION": "gpu-h100", "SLURM_JOB_QOS": "embers",
            "SLURM_JOB_ACCOUNT": "acct", "SLURM_GPUS_ON_NODE": "2", "SLURM_CPUS_PER_TASK": "8",

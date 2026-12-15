@@ -198,6 +198,22 @@ while true; do
 done
 echo "[job] $MODULE exited with $RC at $(date -Is)"
 
+# Preemption can break the trainer before this shell gets its SIGTERM: Slurm tears down
+# the job's private /tmp first, the sandbox's working directories vanish and the trainer
+# fails with an ordinary error (M6 job 17162594, during evaluation). If Slurm says this
+# job is being preempted, treat the failure as the preemption's doing and resubmit; the
+# trainer's restart guard still refuses a run that keeps failing at the same step.
+if [ "$RC" -ne 0 ] && [ "$RC" -ne "$EXIT_REQUEUE" ] && [ "$RC" -ne 3 ] && [ -z "$GOT_SIGNAL" ] \
+    && [ -n "${SLURM_JOB_ID:-}" ]; then
+  sleep 5  # time for the signal to arrive, or for Slurm to record the state
+  ST=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -oE "JobState=[A-Z_]+" | head -1 | cut -d= -f2)
+  if [ -n "$GOT_SIGNAL" ] || [ "$ST" = PREEMPTED ]; then
+    echo "[job] exit $RC while the job is being preempted (state ${ST:-?}): resubmitting"
+    GOT_SIGNAL=${GOT_SIGNAL:-PREEMPTED}
+    RC=$EXIT_REQUEUE
+  fi
+fi
+
 if [ "$RC" -eq "$EXIT_REQUEUE" ] || { [ -n "$GOT_SIGNAL" ] && [ "$RC" -gt 128 ]; }; then
   submit_continuation "exit $RC" ${ARGS[@]+"${ARGS[@]}"}  # no-op if already submitted in the trap
   if [ -n "$NEXT_JOB" ]; then

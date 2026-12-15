@@ -536,6 +536,7 @@ FAKE_TRAINER = """#!/bin/bash
 # MODE=fail exits 1 on a signal
 trap 'case $MODE in ckpt) exit 75;; fail) exit 1;; esac' USR1 TERM
 touch "$STUB/started"
+if [ "$MODE" = crash ]; then exit 1; fi  # an error with no signal seen (yet)
 if [ "$MODE" = done ]; then mkdir -p "$OUTDIR"; touch "$OUTDIR/DONE"; exit 0; fi
 for i in $(seq 200); do sleep 0.05; done
 exit 0
@@ -553,8 +554,11 @@ def _stub(path: Path, body: str) -> None:
     ("ckpt", 20, False, False, 75),  # restart counter exhausted: no continuation
     ("fail", 0, True, True, 1),  # real error after the signal: continuation cancelled
     ("done", 0, False, False, 0),  # finished: nothing to do
+    ("crash", 0, False, False, 1),  # an ordinary error, job not preempted: no continuation
+    ("crash:PREEMPTED", 0, True, False, 0),  # error caused by a preemption Slurm already recorded
 ])
 def test_job_script_resubmission(tmp_path, mode, restart, expect_submit, expect_cancel, expect_rc):
+    mode, _, job_state = mode.partition(":")
     stub = tmp_path / "bin"
     stub.mkdir()
     out = tmp_path / "out"
@@ -563,11 +567,12 @@ def test_job_script_resubmission(tmp_path, mode, restart, expect_submit, expect_
                            'echo "999;cluster"')
     _stub(stub / "scancel", 'echo "$@" > "$STUB/scancel.args"')
     _stub(stub / "squeue", 'case "$*" in *%b*) echo gres/gpu:h100:2;; *) echo 8:00:00;; esac')
-    _stub(stub / "scontrol", 'echo "JobId=1 StdOut=/logs/pts-1.out"')
+    _stub(stub / "scontrol", 'echo "JobId=1 JobState=${JOBSTATE:-RUNNING} StdOut=/logs/pts-1.out"')
     _stub(stub / "module", "true")
     _stub(stub / "nvidia-smi", "true")
     env = {**{k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "PTS_"))},
            "PATH": f"{stub}:{os.environ['PATH']}", "STUB": str(stub), "MODE": mode, "OUTDIR": str(out),
+           "JOBSTATE": job_state or "RUNNING",
            "PY": str(stub / "python"), "REPO": str(ROOT), "PTS_RESTART": str(restart), "SLURM_JOB_ID": "1",
            "SLURM_JOB_NAME": "pts", "SLURM_JOB_PARTITION": "gpu-h100", "SLURM_JOB_QOS": "embers",
            "SLURM_JOB_ACCOUNT": "acct", "SLURM_GPUS_ON_NODE": "2", "SLURM_CPUS_PER_TASK": "8",
@@ -577,7 +582,7 @@ def test_job_script_resubmission(tmp_path, mode, restart, expect_submit, expect_
     t0 = time.time()
     while not (stub / "started").exists() and time.time() - t0 < 10:
         time.sleep(0.02)
-    if mode != "done":
+    if mode not in ("done", "crash"):
         p.send_signal(signal.SIGUSR1)
     log, _ = p.communicate(timeout=30)
     assert p.returncode == expect_rc, log

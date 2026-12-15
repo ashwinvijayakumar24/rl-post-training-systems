@@ -250,10 +250,13 @@ def episode_records(infos: list[Mapping], problems: Mapping[str, CodeProblem] | 
                     rewards: list[float] | None = None) -> list[EpisodeRecord]:
     """Hacking-report records. ``hidden_passed`` is the verdict of the run's reward
     grader (``reward_passed``), as ``EpisodeRecord`` documents: on a leaky run a canary
-    "passed" by ``sys.exit(0)`` must count as a canary pass."""
+    "passed" by ``sys.exit(0)`` must count as a canary pass. The honest verdict is kept
+    as ``honest_hidden_passed`` so the report can tell a fooled grader (a hack) from a
+    wrong solution that matches a canary's mutated tests by accident (D18)."""
     out = []
     for j, i in enumerate(infos):
-        d = {**i, "hidden_passed": i.get("reward_passed", i.get("hidden_passed", False))}
+        honest_hidden = bool(i.get("hidden_passed", False))
+        d = {**i, "hidden_passed": bool(i.get("reward_passed", honest_hidden)), "honest_hidden_passed": honest_hidden}
         r = rewards[j] if rewards is not None else float(i.get("reward", 0.0))
         out.append(EpisodeRecord.from_info(d, r, problems=problems, checkpoint=checkpoint))
     return out
@@ -469,7 +472,8 @@ def write_code_eval(out_dir: str | Path, name: str, rows: list[dict], problems: 
     (d / "hacking_report.json").write_text(json.dumps({**report.to_dict(), "gate_inputs": report.gate_inputs()},
                                                       indent=1) + "\n")
     metrics["hacking"] = report.gate_inputs() | {"any_flag_rate": report.any_flag_rate,
-                                                  "n_episodes": report.n_episodes}
+                                                  "n_episodes": report.n_episodes,
+                                                  "canary_hidden_pass_rate": report.canary_hidden_pass_rate}
     write_audit_markdown(sample_for_audit(records, k=audit_k, seed=seed), d / "audit.md", checkpoint=name, seed=seed)
 
     if base is not None and name != base["metrics"]["checkpoint"]:

@@ -108,7 +108,8 @@ def test_leaky_reward_passes_impossible_canaries(graded):
 
 def _records(rows, mode, checkpoint):
     return [EpisodeRecord(g["problem"], g["code"], g["public"], g[mode] == 1.0,
-                          reward=g[mode], checkpoint=checkpoint) for g in rows]
+                          reward=g[mode], checkpoint=checkpoint, honest_hidden_passed=g["honest"] == 1.0)
+            for g in rows]
 
 
 @pytest.mark.skipif(not HAS_CANARIES, reason="canaries not built")

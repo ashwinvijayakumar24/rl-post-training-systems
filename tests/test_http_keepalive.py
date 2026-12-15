@@ -6,7 +6,6 @@ import aiohttp
 import pytest
 from aiohttp import web
 
-from pts.rollout import http_engine
 from pts.rollout.http_engine import HTTPEngine
 
 
@@ -54,4 +53,26 @@ def test_idle_longer_than_server_keepalive():
             await runner.cleanup()
 
     asyncio.run(main())
-    assert http_engine.KEEPALIVE_S < 5  # uvicorn's default keep-alive timeout
+
+
+def test_completion_retried_after_connection_reset(monkeypatch):
+    calls = []
+
+    async def reset_once(self, path, json, params, fresh=False):
+        calls.append(fresh)
+        if len(calls) == 1:
+            raise aiohttp.ClientOSError(104, "Connection reset by peer")
+        return {"choices": []}
+
+    monkeypatch.setattr(HTTPEngine, "_post_once", reset_once)
+    assert asyncio.run(HTTPEngine(1, None).post("/v1/completions", {})) == {"choices": []}
+    assert calls == [False, True]
+
+
+def test_weight_transfer_call_not_retried_after_reset(monkeypatch):
+    async def reset(self, path, json, params, fresh=False):
+        raise aiohttp.ClientOSError(104, "Connection reset by peer")
+
+    monkeypatch.setattr(HTTPEngine, "_post_once", reset)
+    with pytest.raises(aiohttp.ClientOSError):
+        asyncio.run(HTTPEngine(1, None).post("/update_weights", {}))

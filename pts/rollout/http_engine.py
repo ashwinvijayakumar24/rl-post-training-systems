@@ -36,7 +36,6 @@ class Generation:
     latency_s: float = 0.0
 
 
-KEEPALIVE_S = 2.0  # below uvicorn's 5 s keep-alive timeout
 
 
 class HTTPEngine:
@@ -62,23 +61,27 @@ class HTTPEngine:
         The generation pool is unlimited: ``max_concurrency`` already bounds it."""
         s = self._sessions.get(kind)
         if s is None or s.closed:
-            # uvicorn closes a keep-alive connection after 5 s idle; aiohttp keeps one for 15 s.
-            # Reusing a connection the server just closed fails with ServerDisconnectedError
-            # before the request is processed (the first request after loading a checkpoint
-            # for evaluation did this every time). Drop idle connections first.
-            conn = aiohttp.TCPConnector(keepalive_timeout=KEEPALIVE_S, limit=0 if kind == "gen" else 16)
+            # No connection reuse (force_close): a pooled keep-alive connection can be one
+            # the server has just closed (uvicorn drops them after 5 s idle), and writing to
+            # it fails with ServerDisconnectedError or ECONNRESET before the request is
+            # processed. A 2 s client-side keep-alive was not enough: under load aiohttp's
+            # idle-connection timer fires late (M6 job 17163966 got a reset on a live
+            # server). A new localhost connection per request costs well under 1 ms.
+            conn = aiohttp.TCPConnector(force_close=True, limit=0 if kind == "gen" else 16)
             s = self._sessions[kind] = aiohttp.ClientSession(connector=conn,
                                                              timeout=aiohttp.ClientTimeout(total=None))
         return s
 
     async def post(self, path: str, json: dict | None = None, params: dict | None = None) -> dict:
+        # a reset on a completion is retried as well; control calls are not, since a
+        # weight-transfer call may have been half processed
+        retry_on = ((aiohttp.ServerDisconnectedError, aiohttp.ClientOSError) if path == "/v1/completions"
+                    else aiohttp.ServerDisconnectedError)
         try:
             return await self._post_once(path, json, params)
-        except aiohttp.ServerDisconnectedError:
-            # a stale pooled connection, closed by the server before the request was sent.
-            # Retry on a NEW connection: a retry from the pool can draw another stale one
-            # (M6 continuations 17162299 and 17162488 failed twice in a row on a live
-            # server). A failure on a fresh connection means the server really is gone.
+        except retry_on:
+            # Retry once (M6 continuations 17162299 and 17162488 failed on a live server).
+            # A second failure means the server really is gone.
             # Generation retries are safe for the loss: the behaviour log-probs come back
             # with the completion, from the weights that actually produced it.
             self.retries += 1

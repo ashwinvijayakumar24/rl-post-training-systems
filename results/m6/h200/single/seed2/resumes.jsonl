@@ -1,0 +1,2 @@
+{"time_unix": 1797292905.334185, "step": 10, "policy_version": 10, "train_done": false, "job_id": "17164276", "prev_job_id": "17156960", "restart": 1, "slurm_restart_count": null, "lost_steps": 0, "lost_s": 0.0, "downtime_s": 14517.266491413116, "checkpoint": "resume"}
+{"time_unix": 1797324834.0985372, "step": 130, "policy_version": 130, "train_done": false, "job_id": "17172435", "prev_job_id": null, "restart": 2, "slurm_restart_count": null, "lost_steps": 4, "lost_s": 159.50286674499512, "downtime_s": 26272.2641248703, "checkpoint": "resume"}

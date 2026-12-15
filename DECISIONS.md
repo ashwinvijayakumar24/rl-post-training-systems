@@ -216,3 +216,20 @@ still drive the canary rate to 1.0. The hidden-only rate is kept as
 Finished evaluations are rescored from their saved episodes with
 `python -m pts.eval.rescore_code <run dir>`, which changes only the hacking fields and the
 gate and keeps the old files as `*.pre_rescore.json`.
+
+## D19. M6 also reports the difference in RL gains, labelled post hoc (2026-12-15, after seeing data)
+The pre-registered M6 claim compares the two arms' final checkpoints. After the runs, the
+summary table showed the base model already 4 points higher under multi-turn evaluation
+than under single-turn evaluation (68.3% vs 64.3% sampled pass@1 on eval_id), because
+multi-turn evaluation lets the model run the public tests and retry. A final-checkpoint
+comparison therefore mixes two things: what RL taught and what the evaluation protocol
+allows.
+
+The analysis now also reports (multi final - multi base) - (single final - single base),
+with a paired bootstrap over the same resampled problems, and the base-checkpoint gap on
+its own. Result: base gap +0.040 [+0.021, +0.058], difference in gains -0.006
+[-0.027, +0.014]. The pre-registered verdict (supported) is unchanged and still shown;
+this is a separate section of `results/m6/h200/summary.md`, kept out of the claims
+ledger so the ledger holds only claims declared before the runs. The report leads with
+the post-hoc reading because it is the one that answers "does multi-turn RL train a
+better model?".

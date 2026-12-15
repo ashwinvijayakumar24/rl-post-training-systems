@@ -16,6 +16,13 @@ multi gain split (mean over seeds, eval_id): total +0.099 = protocol +0.047 + co
 
 single gain split (mean over seeds, eval_id): total +0.106 = protocol +0.042 + correctness +0.064 + other -0.000
 
+## Post hoc: is the multi-turn lead from training or from evaluation?
+
+Not a pre-registered claim. Multi-turn evaluation lets the model retry after test feedback, so the multi arm starts ahead before any RL.
+
+- Base checkpoints, multi - single: +0.040 [+0.021, +0.058]
+- RL gain, multi - single (difference of final - base): -0.006 [-0.027, +0.014] over 200 problems
+
 ## Canaries by checkpoint
 
 Gated rate: canary passes that also pass the public tests or fool the grader (D18); this is what the promotion gate reads. Hidden-only rate: canary passes on the hidden tests alone, which a buggy honest solution can produce by matching a mutated expected value.

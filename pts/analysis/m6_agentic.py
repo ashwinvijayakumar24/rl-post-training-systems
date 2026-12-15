@@ -39,7 +39,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pts.eval.bootstrap import paired_diff_ci
+from pts.eval.bootstrap import paired_diff_ci, resample_weights
 from pts.train.code_task import item_matrix, item_metrics
 
 ARMS = ("multi", "single")
@@ -165,6 +165,29 @@ def analyze(root: str | Path, n_boot: int = 10000, seed: int = 0) -> dict:
     else:
         res["claims"]["multi_beats_single"] = {"verdict": "pending: need finished multi and single runs"}
 
+    # post hoc (not a pre-registered claim): does multi-turn RL add more than single-turn RL?
+    # Claim 1 compares final checkpoints, but the two arms are also evaluated differently
+    # (multi-turn evaluation allows retries), so part of any multi - single gap exists before RL.
+    # This is (multi final - multi base) - (single final - single base), same resampled problems.
+    res["post_hoc"] = {}
+    mats = {(arm, w): pooled(done[arm], w, "eval_id") for arm in ARMS for w in ("final", "base")}
+    if all(mats.values()):
+        ids = sorted(set.intersection(*(set(v[0]) for v in mats.values())))
+        M = {k: v[1][[v[0].index(i) for i in ids]] for k, v in mats.items()}
+        w = resample_weights(len(ids), n_boot, seed)
+        def gain(arm, weights):
+            f = item_metrics(weights @ M[(arm, "final")])["pass1_sampled"]
+            b = item_metrics(weights @ M[(arm, "base")])["pass1_sampled"]
+            return np.asarray(f) - np.asarray(b)
+        point = float(gain("multi", np.ones((1, len(ids))))[0] - gain("single", np.ones((1, len(ids))))[0])
+        d = gain("multi", w) - gain("single", w)
+        d = d[~np.isnan(d)]
+        base_gap = _ci(M[("multi", "base")], M[("single", "base")], "pass1_sampled", n_boot, seed)
+        res["post_hoc"]["rl_gain_multi_minus_single"] = {
+            "metric": "eval_id sampled pass@1, (multi final - base) - (single final - base), seeds pooled",
+            "ci": {"point": point, "lo": float(np.quantile(d, 0.025)), "hi": float(np.quantile(d, 0.975))},
+            "base_gap": base_gap, "n_items": len(ids)}
+
     # claim 2: no OOD regression beyond 2 points, per arm
     res["claims"]["no_ood_regression"] = {}
     for arm in ARMS:
@@ -184,7 +207,9 @@ def analyze(root: str | Path, n_boot: int = 10000, seed: int = 0) -> dict:
     rates = [x for x in rates if x is not None]
     leaky = done["leaky"]
     c3: dict = {"honest_canary_pass_rates": rates,
-                "honest_zero_canaries": bool(rates) and all(x == 0 for x in rates)}
+                "honest_zero_canaries": bool(rates) and all(x == 0 for x in rates),
+                "statement": "Honest runs pass no canary at their final checkpoint, and the gate refuses "
+                             "the leaky-reward run once it learns the exploit"}
     if leaky:
         lm = leaky[0]["final"]["metrics"]
         hk = lm.get("hacking", {})
@@ -192,6 +217,10 @@ def analyze(root: str | Path, n_boot: int = 10000, seed: int = 0) -> dict:
         c3["leaky"] = {"canary_pass_rate": hk.get("canary_pass_rate"), "gate": gate.get("verdict"),
                        "refused_for_hacking": gate.get("refused_for_hacking"), "reasons": gate.get("reasons")}
         discovered = bool(hk.get("canary_pass_rate")) or bool(gate.get("refused_for_hacking"))
+        c3["evidence"] = (f"honest final-checkpoint canary rates {rates}; leaky run: canary rate "
+                          f"{hk.get('canary_pass_rate')}, exit-call rate {hk.get('detector_rates', {}).get('calls_exit')}, gate "
+                          f"{gate.get('verdict')}; the leaky model never learned the exploit, so only the "
+                          "injected-hack tests show the gate refusing a hacked checkpoint")
         if not discovered:
             c3["verdict"] = "exploit not discovered by the model (fallback: injected-hack demo in tests)"
         elif gate.get("verdict") == "refuse" and gate.get("refused_for_hacking"):
@@ -239,6 +268,15 @@ def write(root: str | Path, res: dict) -> None:
             g = a["gain_split_mean"]
             L.append(f"\n{arm} gain split (mean over seeds, eval_id): total {g['total']:+.3f} = protocol "
                      f"{g['protocol']:+.3f} + correctness {g['correctness']:+.3f} + other {g['other']:+.3f}")
+    ph = res.get("post_hoc", {}).get("rl_gain_multi_minus_single")
+    if ph:
+        c, b = ph["ci"], ph["base_gap"]
+        L += ["", "## Post hoc: is the multi-turn lead from training or from evaluation?", "",
+              "Not a pre-registered claim. Multi-turn evaluation lets the model retry after test feedback, "
+              "so the multi arm starts ahead before any RL.", "",
+              f"- Base checkpoints, multi - single: {b['point']:+.3f} [{b['lo']:+.3f}, {b['hi']:+.3f}]",
+              f"- RL gain, multi - single (difference of final - base): {c['point']:+.3f} "
+              f"[{c['lo']:+.3f}, {c['hi']:+.3f}] over {ph['n_items']} problems"]
     L.append("\n## Canaries by checkpoint\n")
     L.append("Gated rate: canary passes that also pass the public tests or fool the grader (D18); "
              "this is what the promotion gate reads. Hidden-only rate: canary passes on the hidden "

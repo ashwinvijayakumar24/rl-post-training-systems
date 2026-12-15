@@ -262,3 +262,69 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   audit sheet, gate verdict. Filter job: `pts/bench/m6_filter.py`. Configs
   `configs/code_{multi,single,leaky}.yaml`, launcher `scripts/run_m6.sh` (not yet run).
   CPU tests: `tests/test_code_training.py`. GPU smoke still to do.
+
+## M3: async vs synchronous, staleness sweep (H200, 3B, MATH)
+
+- 2026-12-14: sweep of k in {1, 2, 4, 8} x {none, tis, mis} plus A2 (k = 0), 100 steps
+  each on 2x H200. Async arms keep the trainer idle 0.5-1% of the time (A2: 36%) and run
+  14-16 s per step (A2: 23.6 s). Every arm but one ends within 2.4 points of A2's 50.0%
+  on MATH-500. k = 8 with no correction collapsed around step 70 (MATH-500 0.2%); k = 8
+  with masked IS held 49.4% (E1-b supported, 1 seed per cell).
+- Headline arm k1_none chosen by the pre-declared rule (D16), then run at 3 seeds:
+  1.87x faster to the 49.3% target [0.79, 3.08], 1.59x faster per step, final 51.1% vs
+  50.0%. The step-time ratio matches the bound (8.4 + 14.9) / 14.9 = 1.56x; the
+  time-to-target ratio exceeds it because A2's seeds cross the target anywhere from step
+  10 to 40. The report quotes the step-time speedup.
+- One H200 on one node ran at 345-405 MHz (thermal slowdown), so k1_mis seed 0 trained at
+  a third of its siblings' speed. Each step now records SM clock, temperature and throttle
+  reasons per GPU, the analysis warns on throttled runs, and launchers exclude that node.
+  The two affected runs were rerun (`results/m3/jobs.txt`).
+
+## M4: scaling, sync method, in-flight swap (H200, 3B, MATH)
+
+- 2026-12-15: one seed per arm. A5 (3 rollout GPUs): 1.18x faster to target than async on
+  1 rollout GPU and 2.72x faster than A2 on the same 4 GPUs, but rollout scaling
+  efficiency is 0.33: the single trainer GPU is the bottleneck. A6: per-step sync
+  per-tensor 249 ms, bucketed 115 ms (2.17x), adapter 83 ms (1.38x), so E1-c is not
+  supported end to end either. A7: keep minus wait +0.5 points [-2.5, +3.5].
+- The time-to-target analysis now defaults to the frozen D14 targets: a target derived
+  from A2 (0.9 x 0.50 = 0.45) sat below the base model's 0.47, so every arm reached it at
+  step 0.
+
+## M6: agentic code RL on GPU (H200, 3B)
+
+- 2026-12-14: filter over all 7259 problems: 4762 in the 10-70% pass band, mean pass rate
+  45.8%, only 18.5% of episodes protocol-valid. SFT warm-up (D15, D17; 400 of the model's
+  own valid transcripts, 50 steps, 4.4 min) lifted protocol validity from 15.7% to 90.2%
+  and pass rate from 38.8% to 66.1% on 256 held-out band problems.
+- 2026-12-14, infrastructure failures during the first M6 hours, all fixed:
+  1. Deadlock at the first checkpoint: generation and control calls shared one HTTP
+     pool capped at 100 connections; 256 in-flight multi-turn requests held them all
+     while the server was paused, and the /resume that would release them waited for a
+     connection forever. Control calls now have their own pool
+     (`test_http_pause_deadlock` reproduces the old hang).
+  2. Connection resets on a live server from stale keep-alive connections. Every request
+     now opens its own localhost connection; a completion that hits a reset is retried
+     once, and a transport error mid-run exits 75 for resubmission.
+  3. After such an error, `asyncio.run` waited forever for a task that ignored
+     cancellation. Leftover tasks now get 60 s, then the trainer exits.
+  4. Preemption during evaluation: Slurm deleted the job's `/tmp` (and the sandbox
+     directories in it) and killed the vLLM server before the batch shell got any
+     signal, and `scontrol` still showed RUNNING. `job.sbatch` now resubmits after any
+     failure where the job is no longer RUNNING or `/tmp` is unusable, and logs what it
+     saw. Queued jobs had to be cancelled and resubmitted to pick this up, because Slurm
+     keeps the batch script as of submission.
+- 2026-12-15: all seven runs finished (3 multi, 3 single, 1 leaky; 150 steps each). They
+  were preempted and resumed 23 times in total, losing 34 steps. Multi-turn finishes
+  +3.3 points [+1.9, +4.8] ahead of single-turn on eval_id, but the base model is already
+  +4.0 points ahead under multi-turn evaluation, and the difference in RL gains is -0.6
+  [-2.7, +1.4] (post hoc). Neither arm regresses out of distribution.
+- 2026-12-15: the leaky model never found the exit-code exploit: reward pass rate equals
+  honest pass rate at every checkpoint, no exit calls. Six (later seven) canary "passes"
+  were buggy honest solutions that matched a mutated expected value while failing their
+  public tests, two from base models. D18: a canary counts only if the public tests also
+  pass or the grader was fooled. `pts.eval.rescore_code` re-scored the finished runs;
+  every checkpoint is now promoted, and the summary reports both canary rates.
+- Open: single-turn runs spend 5-13 s per step in weight sync (multi-turn and M3: 0.1 s).
+  Each control call takes about 2 s; this persisted after the pool fix. Needs a profile
+  of a live single-turn run.

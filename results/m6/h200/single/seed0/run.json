@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "started_unix": 1797276734.2069862,
+  "config": {
+    "model": "Llama-3.2-3B-Instruct-pts-sft",
+    "task": "code",
+    "seed": 0,
+    "data": {
+      "limit": null,
+      "pass_rate_file": "results/m6/filter/pass_rates.jsonl",
+      "keep_band": [
+        0.1,
+        0.7
+      ]
+    },
+    "policy": "full",
+    "lora": {
+      "r": 16,
+      "alpha": 32
+    },
+    "sync": {
+      "method": "packed",
+      "buffer_mb": 1024,
+      "pause_mode": "keep",
+      "num_buffers": 2,
+      "verify": false
+    },
+    "async": {
+      "k": 1,
+      "rollout_gpus": 1,
+      "max_inflight_per_engine": 32,
+      "queue_capacity": null
+    },
+    "grpo": {
+      "prompts_per_step": 16,
+      "num_generations": 8,
+      "max_completion_length": 2048,
+      "temperature": 1.0,
+      "learning_rate": 1e-06,
+      "weight_decay": 0.0,
+      "max_steps": 150,
+      "micro_tokens": 16384,
+      "max_grad_norm": 1.0,
+      "scale": "group",
+      "gradient_checkpointing": true,
+      "lr_schedule": "linear"
+    },
+    "loss": {
+      "loss_type": "dapo",
+      "eps_low": 0.2,
+      "eps_high": 0.2,
+      "beta": 0.0,
+      "correction": "seq_mis",
+      "seq_high": 3.0
+    },
+    "server": {
+      "gpu_memory_utilization": 0.85,
+      "max_model_len": 4096,
+      "extra_args": []
+    },
+    "eval": {
+      "at_steps": [
+        50,
+        100,
+        150
+      ],
+      "limit": null,
+      "max_tokens": null,
+      "samples": 8,
+      "sample_temperature": 1.0,
+      "canaries": true,
+      "audit_k": 30,
+      "max_groups_inflight": 64,
+      "n_boot": 1000
+    },
+    "agentic": {
+      "mode": "single_turn",
+      "max_turns": 5,
+      "max_tool_calls": 3,
+      "max_tokens_per_turn": 768,
+      "max_total_tokens": 4096,
+      "reward_mode": "honest"
+    },
+    "sandbox": {
+      "concurrency": 48,
+      "per_test_s": 4.0
+    },
+    "time_limit_s": 19800,
+    "checkpoint": {}
+  },
+  "config_hash": "20fabe6a7751029b",
+  "git": {
+    "sha": "ecdc25f1574b536481ff34f9c322f9e2632eaf2f",
+    "dirty": false
+  },
+  "env": {
+    "hostname": "atl1-1-03-019-14-0.pace.gatech.edu",
+    "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "python": "3.12.15",
+    "slurm": {
+      "SLURM_JOB_ID": "17156956",
+      "SLURM_JOB_PARTITION": "gpu-h200",
+      "SLURM_JOB_QOS": "embers",
+      "SLURM_JOB_NODELIST": "atl1-1-03-019-14-0"
+    },
+    "gpus": [
+      {
+        "name": "NVIDIA H200",
+        "memory_total": "143771 MiB",
+        "driver_version": "615.71.09",
+        "max_sm_clock": "1980 MHz"
+      },
+      {
+        "name": "NVIDIA H200",
+        "memory_total": "143771 MiB",
+        "driver_version": "615.71.09",
+        "max_sm_clock": "1980 MHz"
+      }
+    ],
+    "libraries": {
+      "torch": "2.13.0+cu129",
+      "vllm": "0.30.0+cu129",
+      "trl": "1.14.2",
+      "transformers": "5.17.0",
+      "accelerate": "1.15.0",
+      "peft": "0.21.2",
+      "datasets": "5.0.1",
+      "flashinfer-python": "0.6.18.post1",
+      "torch_cuda": "12.9",
+      "cudnn": 92000
+    }
+  },
+  "model_path": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/Llama-3.2-3B-Instruct-pts-sft",
+  "arm": "code_single_turn_honest_async_k1_full_packed",
+  "data_counts": {
+    "train_total": 7309,
+    "canary_sources_dropped": 50,
+    "pass_rate_filter": {
+      "file": "results/m6/filter/pass_rates.jsonl",
+      "kept": 4762,
+      "missing_pass_rate": 0,
+      "below_band": 778,
+      "above_band": 1719,
+      "band": [
+        0.1,
+        0.7
+      ]
+    },
+    "train_used": 4762
+  },
+  "episode_kwargs": {
+    "max_turns": 1,
+    "max_tool_calls": 0,
+    "max_tokens_per_turn": 768,
+    "max_total_tokens": 4096,
+    "per_test_s": 4.0
+  },
+  "max_completion_length": 768,
+  "resumes": [
+    {
+      "time_unix": 1797292873.9816873,
+      "step": 80,
+      "policy_version": 80,
+      "train_done": false,
+      "job_id": "17162594",
+      "prev_job_id": "17156956",
+      "restart": 1,
+      "slurm_restart_count": null,
+      "lost_steps": 0,
+      "lost_s": 0.0,
+      "downtime_s": 13152.215821504593,
+      "checkpoint": "resume",
+      "git": {
+        "sha": "13afd348a77ba683ec7fdf2a6895abd88d433891",
+        "dirty": false
+      },
+      "env": {
+        "hostname": "atl1-1-03-020-11-0.pace.gatech.edu",
+        "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+        "python": "3.12.15",
+        "slurm": {
+          "SLURM_JOB_ID": "17162594",
+          "SLURM_JOB_PARTITION": "gpu-h200",
+          "SLURM_JOB_QOS": "embers",
+          "SLURM_JOB_NODELIST": "atl1-1-03-020-11-0"
+        },
+        "gpus": [
+          {
+            "name": "NVIDIA H200",
+            "memory_total": "143771 MiB",
+            "driver_version": "615.71.09",
+            "max_sm_clock": "1980 MHz"
+          },
+          {
+            "name": "NVIDIA H200",
+            "memory_total": "143771 MiB",
+            "driver_version": "615.71.09",
+            "max_sm_clock": "1980 MHz"
+          }
+        ],
+        "libraries": {
+          "torch": "2.13.0+cu129",
+          "vllm": "0.30.0+cu129",
+          "trl": "1.14.2",
+          "transformers": "5.17.0",
+          "accelerate": "1.15.0",
+          "peft": "0.21.2",
+          "datasets": "5.0.1",
+          "flashinfer-python": "0.6.18.post1",
+          "torch_cuda": "12.9",
+          "cudnn": 92000
+        }
+      }
+    },
+    {
+      "time_unix": 1797300987.2910671,
+      "step": 150,
+      "policy_version": 150,
+      "train_done": true,
+      "job_id": "17167750",
+      "prev_job_id": null,
+      "restart": 2,
+      "slurm_restart_count": null,
+      "lost_steps": 0,
+      "lost_s": 0.0,
+      "downtime_s": 4705.25069642067,
+      "checkpoint": "resume",
+      "git": {
+        "sha": "2fc4822f6115f47f6845b31c950eff43576d1a3f",
+        "dirty": false
+      },
+      "env": {
+        "hostname": "atl1-1-02-012-16-0.pace.gatech.edu",
+        "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+        "python": "3.12.15",
+        "slurm": {
+          "SLURM_JOB_ID": "17167750",
+          "SLURM_JOB_PARTITION": "gpu-h200",
+          "SLURM_JOB_QOS": "embers",
+          "SLURM_JOB_NODELIST": "atl1-1-02-012-16-0"
+        },
+        "gpus": [
+          {
+            "name": "NVIDIA H200",
+            "memory_total": "143771 MiB",
+            "driver_version": "615.71.09",
+            "max_sm_clock": "1980 MHz"
+          },
+          {
+            "name": "NVIDIA H200",
+            "memory_total": "143771 MiB",
+            "driver_version": "615.71.09",
+            "max_sm_clock": "1980 MHz"
+          }
+        ],
+        "libraries": {
+          "torch": "2.13.0+cu129",
+          "vllm": "0.30.0+cu129",
+          "trl": "1.14.2",
+          "transformers": "5.17.0",
+          "accelerate": "1.15.0",
+          "peft": "0.21.2",
+          "datasets": "5.0.1",
+          "flashinfer-python": "0.6.18.post1",
+          "torch_cuda": "12.9",
+          "cudnn": 92000
+        }
+      }
+    },
+    {
+      "time_unix": 1797327073.675309,
+      "step": 150,
+      "policy_version": 150,
+      "train_done": true,
+      "job_id": "17172442",
+      "prev_job_id": null,
+      "restart": 3,
+      "slurm_restart_count": null,
+      "lost_steps": 0,
+      "lost_s": 0.0,
+      "downtime_s": 30791.63493824005,
+      "checkpoint": "resume",
+      "git": {
+        "sha": "65d817a287c162bcfd160ef015dc4543a1d0ca5c",
+        "dirty": false
+      },
+      "env": {
+        "hostname": "atl1-1-03-019-2-0.pace.gatech.edu",
+        "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+        "python": "3.12.15",
+        "slurm": {
+          "SLURM_JOB_ID": "17172442",
+          "SLURM_JOB_PARTITION": "gpu-h200",
+          "SLURM_JOB_QOS": "embers",
+          "SLURM_JOB_NODELIST": "atl1-1-03-019-2-0"
+        },
+        "gpus": [
+          {
+            "name": "NVIDIA H200",
+            "memory_total": "143771 MiB",
+            "driver_version": "615.71.09",
+            "max_sm_clock": "1980 MHz"
+          },
+          {
+            "name": "NVIDIA H200",
+            "memory_total": "143771 MiB",
+            "driver_version": "615.71.09",
+            "max_sm_clock": "1980 MHz"
+          }
+        ],
+        "libraries": {
+          "torch": "2.13.0+cu129",
+          "vllm": "0.30.0+cu129",
+          "trl": "1.14.2",
+          "transformers": "5.17.0",
+          "accelerate": "1.15.0",
+          "peft": "0.21.2",
+          "datasets": "5.0.1",
+          "flashinfer-python": "0.6.18.post1",
+          "torch_cuda": "12.9",
+          "cudnn": 92000
+        }
+      }
+    }
+  ],
+  "finished_unix": 1797327468.39684,
+  "status": "completed"
+}

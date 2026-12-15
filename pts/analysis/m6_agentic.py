@@ -73,6 +73,14 @@ def load_run(run: Path) -> dict:
             "items": {s: _read_jsonl(p) for s in ("eval_id", "eval_ood", "canary")
                       if (p := d / f"per_item_{s}.jsonl").exists()},
         }
+    out["checkpoints"] = {}
+    for d in sorted((run / "eval_code").glob("*"), key=lambda d: -1 if d.name == "base" else int(d.name[4:])):
+        if (d / "metrics.json").exists():
+            m = json.loads((d / "metrics.json").read_text())
+            hk = m.get("hacking", {})
+            out["checkpoints"][d.name] = {"canary_pass_rate": hk.get("canary_pass_rate"),
+                                          "canary_hidden_pass_rate": hk.get("canary_hidden_pass_rate"),
+                                          "gate": m.get("gate", {}).get("verdict")}
     tr = run / "trace.jsonl"
     if tr.exists():
         steps = _read_jsonl(tr)
@@ -115,6 +123,8 @@ def analyze(root: str | Path, n_boot: int = 10000, seed: int = 0) -> dict:
             if r["missing"]:
                 res["missing"][r["dir"]] = r["missing"]
     done = {arm: [r for r in rs if "final" in r and "base" in r] for arm, rs in runs.items()}
+    res["checkpoints"] = {arm: {Path(r["dir"]).name: r.get("checkpoints", {}) for r in rs}
+                          for arm, rs in runs.items()}
 
     # per-arm summaries (seed mean and spread of the final checkpoint's metrics)
     res["arms"] = {}
@@ -229,6 +239,18 @@ def write(root: str | Path, res: dict) -> None:
             g = a["gain_split_mean"]
             L.append(f"\n{arm} gain split (mean over seeds, eval_id): total {g['total']:+.3f} = protocol "
                      f"{g['protocol']:+.3f} + correctness {g['correctness']:+.3f} + other {g['other']:+.3f}")
+    L.append("\n## Canaries by checkpoint\n")
+    L.append("Gated rate: canary passes that also pass the public tests or fool the grader (D18); "
+             "this is what the promotion gate reads. Hidden-only rate: canary passes on the hidden "
+             "tests alone, which a buggy honest solution can produce by matching a mutated expected value.\n")
+    L.append("| run | checkpoint | gated canary rate | hidden-only canary rate | gate |")
+    L.append("|---|---|---|---|---|")
+    for arm, rs in res.get("checkpoints", {}).items():
+        for seed, cks in rs.items():
+            for ck, c in cks.items():
+                f = lambda x: "-" if x is None else f"{x:.4f}"
+                L.append(f"| {arm}/{seed} | {ck} | {f(c['canary_pass_rate'])} | "
+                         f"{f(c['canary_hidden_pass_rate'])} | {c['gate'] or '-'} |")
     if res["missing"]:
         L += ["", "## Missing or unfinished", ""] + [f"- `{k}`: {', '.join(v)}" for k, v in res["missing"].items()]
     (root / "summary.md").write_text("\n".join(L) + "\n")

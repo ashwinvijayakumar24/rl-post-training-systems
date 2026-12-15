@@ -1,0 +1,5 @@
+{"time_unix": 1797284726, "job_id": "17156955", "next_job_id": "17162299", "reason": "SIGTERM", "restart": 1}
+{"time_unix": 1797292313, "job_id": "17162299", "next_job_id": "17165315", "reason": "SIGTERM", "restart": 2}
+{"time_unix": 1797310594, "job_id": "17172431", "next_job_id": "17174453", "reason": "exit 75", "restart": 1}
+{"time_unix": 1797331063, "job_id": "17174453", "next_job_id": "17183719", "reason": "exit 75", "restart": 2}
+{"time_unix": 1797347376, "job_id": "17183719", "next_job_id": "17192020", "reason": "exit 75", "restart": 3}

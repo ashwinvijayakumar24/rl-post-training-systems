@@ -1,0 +1,9 @@
+# M6 job manifest: launches are in scripts/run_m6.sh output; this file records manual interventions
+17167750 m6_single_s0 manual resubmit: training finished, preemption during evaluation failed the job before job.sbatch saw SIGTERM (fixed in 2fc4822)
+17168074 m6_single_s2 manual resubmit: same preemption race as 17167750 (job submitted before the job.sbatch fix)
+2026-12-14 20:45 cancelled and resubmitted every queued M6/M4 job so it uses job.sbatch from 2fc4822 (Slurm keeps the script as of submission)
+# 22:40 single_s0 17167750 torn down mid-eval with no signal and no PREEMPTED state; fixed job.sbatch (65d817a)
+#   resubmitted single_s0 as 17172442; cancelled and resubmitted all queued jobs so they carry 65d817a:
+#   multi_s0 17172431, single_s1 17172432, leaky_s0 17172433, multi_s2 17172434, single_s2 17172435
+#   m4: a5_k1_none 17172436, a2_r3 17172437, a6_unpacked 17172438, a6_adapter 17172439, a7_wait 17172440
+# 23:30 multi_s1 17168059 torn down mid-eval (old script); resubmitted as 17173794

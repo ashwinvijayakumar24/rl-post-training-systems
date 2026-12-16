@@ -330,4 +330,6 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   forced a full fork of the trainer per launch, blocking the event loop 92 ms (median);
   launches filled 97% of push time. With `prlimit` instead: launch 3.7 ms, sync
   9.95 -> 0.10 s, step 23.8 -> 7.8 s. Sandbox suite on Linux with the fix: 39 passed (job
-  17200151). Source: `results/m6/loop_profile/`.
+  17200151). Same test on multi-turn (job 17214044): step 60.2 -> 15.4 s, trainer wait
+  44.5 -> 0.1 s, tool-wait fraction 0.52 -> 0.15, so the 0.50 reported for the M6 runs was
+  mostly this bug. Source: `results/m6/loop_profile/`.

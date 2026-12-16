@@ -5,7 +5,7 @@ asynchronous rollout system (many vLLM workers feeding one trainer, with stalene
 off-policy correction, and LoRA-adapter weight sync), and agentic RL on a multi-turn code
 task with a sandboxed test-running verifier and reward-hacking checks.
 
-Status: M0–M6 done. Results and verdicts: [docs/REPORT.md](docs/REPORT.md) and [docs/CLAIMS.md](docs/CLAIMS.md). See [PLAN.md](PLAN.md) for the design and [PROGRESS.md](PROGRESS.md)
+Status: complete (M0–M7). Results and verdicts: [docs/REPORT.md](docs/REPORT.md) and [docs/CLAIMS.md](docs/CLAIMS.md). See [PLAN.md](PLAN.md) for the design and [PROGRESS.md](PROGRESS.md)
 for results as they land. Every number in this repo traces to a file under `results/`.
 
 Prior work this builds on:
@@ -23,6 +23,7 @@ Prior work this builds on:
 | Do more rollout GPUs help? | Barely: scaling efficiency 0.33, the single trainer GPU is the bottleneck | `results/m4/h200/` |
 | Is bucketed or adapter sync 10× faster? | No: bucketed 2–3.5× over per-tensor, adapter ≈ bucketed at 3B | `results/m2_sync/`, `results/m4/h200/` |
 | Does multi-turn code RL beat single-turn? | Ends +3.3 pts ahead, but the lead comes from retries at evaluation; RL gains are equal (−0.6 pts [−2.7, +1.4]) | `results/m6/h200/` |
+| Did sandbox launches slow the code runs? | Yes: each forked the whole trainer. With `prlimit` limits, steps are 3.1× (single-turn) and 3.9× (multi-turn) faster; the M6 runs predate the fix | `results/m6/loop_profile/` |
 | Does the model learn the leaky-reward exploit? | Not in 150 steps; the gate's refusal is shown with injected hacks | `results/m6/h200/` |
 
 Full write-up: [docs/REPORT.md](docs/REPORT.md). Claim ledger (earned / not earned, generated

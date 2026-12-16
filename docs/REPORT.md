@@ -249,9 +249,12 @@ Where the gain came from (mean over seeds, eval_id): in both arms about 4–5 po
 come from following the tool protocol more reliably (fewer invalid episodes) and the
 rest from writing more correct code.
 
-**Cost.** Multi-turn episodes spend about half their time waiting for the sandbox
-(tool-wait fraction 0.50), and multi-turn steps took a median of 44–76 s, against
-23–41 s for single-turn.
+**Cost.** In these runs, multi-turn episodes spent about half their time waiting for the
+sandbox (tool-wait fraction 0.50), and multi-turn steps took a median of 44–76 s,
+against 23–41 s for single-turn. Most of that was a bug in how the sandbox launched
+processes, fixed afterwards (§6). In a 12-step rerun with the fix, the tool-wait fraction
+is 0.15 and the median step is 15.4 s for multi-turn and 7.8 s for single-turn. So
+multi-turn costs about twice as much per step, and the sandbox is a small part of it.
 
 ### 5.4 The leaky-reward run (M6)
 
@@ -292,25 +295,31 @@ grader was fooled, and the summary reports both rates for every checkpoint.
   evaluation-time retries, not by training (§5.3).
 - **M6 hacking.** Partial: the exploit was never learned.
 
-**Fixed after the runs: slow weight sync in single-turn M6 runs.** Single-turn runs spent
-a median of 5–13 s per step in weight sync, against 0.1 s in the multi-turn and leaky
-runs and in M3. The cause was the sandbox, not the sync. Each grading starts a process,
-and the resource limits were set through Python's `preexec_fn`, which forces a full
-`fork()` of the trainer process. That blocked the trainer's event loop for a median of
-92 ms per launch, and the sync's control calls (pause, start transfer, resume) had to
-wait behind bursts of launches. Setting the same limits with the `prlimit` tool removes
-the `preexec_fn`. Twelve single-turn steps before and after the fix, same node and seed:
+**Fixed after the runs: sandbox launches blocked the trainer (M6).** Single-turn runs
+spent a median of 5–13 s per step in weight sync, against 0.1 s in the multi-turn and
+leaky runs and in M3. The cause was the sandbox, not the sync. Each grading starts a
+process, and the resource limits were set through Python's `preexec_fn`, which forces a
+full `fork()` of the trainer process. That blocked the trainer's event loop for about
+90 ms per launch. Generation requests, gradings and the sync's control calls (pause,
+start transfer, resume) all run on that loop, so all of them waited behind bursts of
+launches. Setting the same limits with the `prlimit` tool removes the `preexec_fn`.
 
-| Median | Before | After |
-|---|---|---|
-| Process launch | 92 ms | 3.7 ms |
-| Weight sync | 9.95 s | 0.10 s |
-| Whole step | 23.8 s | 7.8 s |
+Twelve steps before and after the fix, same node and seed within each arm (medians):
 
-Launches filled 97% of the sync time before the fix and none of it after. All M6
+| | Single before | Single after | Multi before | Multi after |
+|---|---|---|---|---|
+| Process launch | 92 ms | 3.7 ms | 91 ms | 1.4 ms |
+| Weight sync | 9.95 s | 0.10 s | 0.14 s | 0.14 s |
+| Trainer wait for rollouts | 5.8 s | 0.1 s | 44.5 s | 0.1 s |
+| Tool-wait fraction | – | – | 0.52 | 0.15 |
+| Whole step | 23.8 s | 7.8 s | 60.2 s | 15.4 s |
+
+Steps are 3.1× faster for single-turn and 3.9× for multi-turn. In the single-turn arm,
+launches filled 97% of the sync time before the fix and none of it after. All M6
 training runs used the old code, so **the M6 step times and tool-wait fraction are not
-those of the current code.** The bug costs time and is not expected to affect accuracy.
-Source: `results/m6/loop_profile/`.
+those of the current code.** The bug costs time and is not expected to affect accuracy:
+over the 12 steps, mean hidden-test pass rates match within 0.6 points in both arms.
+This is one before/after pair per arm. Source: `results/m6/loop_profile/`.
 
 **Limits.**
 - One seed per cell in the M3 sweep and in M4.

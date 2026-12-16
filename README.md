@@ -12,8 +12,8 @@ leaves one GPU waiting while another works.
 This system runs both halves at once. It has a hand-written trainer for GRPO (the RL
 method made popular by math-reasoning models), vLLM servers that generate answers, and
 a controller that limits how out of date those answers may be. A second part trains the
-model to write code over several turns, testing it in a sandbox that the model cannot
-cheat. I ran it on two to four NVIDIA H200 GPUs.
+model to write code over several turns, with a sandbox and grader built to resist
+cheating. I ran it on two to four NVIDIA H200 GPUs.
 
 **Short on time?** Read the [results](#results), then [the bugs](#bugs-worth-reading-about).
 **Want the full story?** Read the [write-up](docs/REPORT.md).

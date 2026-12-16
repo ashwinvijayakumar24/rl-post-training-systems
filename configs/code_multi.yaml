@@ -1,5 +1,5 @@
 # Extension 2 (M6): multi-turn "write, test, fix" code RL, disaggregated async GRPO.
-# PLAN.md 5.2 (task), 5.4 (rollouts), 5.5 (evaluation), 5.7 (claims). Keys are explained
+# docs/DESIGN.md 5.2 (task), 5.4 (rollouts), 5.5 (evaluation), 5.7 (claims). Keys are explained
 # in pts/train/code_task.py.
 #
 # Policy: FULL weights, which assumes the trainer GPU has 80 GB (H100 or H200).
@@ -13,23 +13,23 @@ model: 3b
 task: code
 policy: full
 sync: {method: packed, buffer_mb: 1024, pause_mode: keep}
-# k=1: one step of overlap hides tool and generation latency (PLAN 5.4). k=0 gives the
-# synchronous A2-style arm for the async-vs-sync comparison (PLAN 5.7).
+# k=1: one step of overlap hides tool and generation latency (DESIGN.md 5.4). k=0 gives the
+# synchronous A2-style arm for the async-vs-sync comparison (DESIGN.md 5.7).
 async: {k: 1, rollout_gpus: 1, max_inflight_per_engine: 32}
 data:
   # written by pts.bench.m6_filter (scripts/run_m6.sh runs it first); set to null to
   # train on the unfiltered split in smoke runs
   pass_rate_file: results/m6/filter/pass_rates.jsonl
-  keep_band: [0.1, 0.7]   # PLAN 5.2: keep problems the base model solves 10-70% of the time
+  keep_band: [0.1, 0.7]   # DESIGN.md 5.2: keep problems the base model solves 10-70% of the time
 agentic:
   mode: multi_turn
   max_turns: 5            # up to 3 test runs, a fix, and a submit
-  max_tool_calls: 3       # PLAN 5.2
+  max_tool_calls: 3       # DESIGN.md 5.2
   max_tokens_per_turn: 768
   max_total_tokens: 4096  # = server.max_model_len
   reward_mode: honest
 sandbox:
-  # 2-GPU job with 16 CPUs: 12 cores for the sandbox at PLAN 5.7's 1 core per 4
+  # 2-GPU job with 16 CPUs: 12 cores for the sandbox at DESIGN.md 5.7's 1 core per 4
   # concurrent executions, 4 for the trainer, the vLLM server and the event loop.
   concurrency: 48
   per_test_s: 4.0

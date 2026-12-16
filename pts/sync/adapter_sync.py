@@ -4,7 +4,7 @@ Each new policy version is written in PEFT format to a RAM-backed directory
 (/dev/shm) and loaded into every server as a NEW named adapter ("v<version>"). New
 requests use the newest name; requests already running keep the adapter they started
 with, so no pause is needed and every token's version is exact. This is the in-flight
-alternative to pause-and-swap that the plan calls out (§4.2, item 4).
+alternative to pause-and-swap described in docs/DESIGN.md 4.2.
 
 Old versions are unloaded once they are older than the staleness bound plus one, so
 the number of resident adapters stays at most ``keep`` (vLLM's ``--max-loras`` must be

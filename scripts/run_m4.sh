@@ -1,5 +1,5 @@
 #!/bin/bash
-# M4 (PLAN.md 4.4, 6): rollout scaling (A5), sync method end to end (A6), in-flight weight
+# M4 (docs/DESIGN.md 4.4, 6): rollout scaling (A5), sync method end to end (A6), in-flight weight
 # swap (A7). Each is compared with the M3 headline arm on the SAME GPU type, which is
 # also A6's "packed" cell and A7's "pause-keep" cell, so they are not rerun here.
 #

@@ -1,5 +1,5 @@
 #!/bin/bash
-# M6 (PLAN.md 6, 5.7): base-model pass-rate filter, then multi-turn and single-turn code
+# M6 (docs/DESIGN.md 6, 5.7): base-model pass-rate filter, then multi-turn and single-turn code
 # RL at 3 seeds each, plus one leaky-reward run (the planted-vulnerability demo).
 # Run on the PACE login node from the repo root:
 #   bash scripts/run_m6.sh            # H100 (default)
@@ -9,10 +9,10 @@
 # grads + Adam = 51 GB), so only H100/H200 are offered here. For L40S use LoRA:
 # add --set policy=lora --set sync.method=adapter to the training jobs.
 #
-# CPUs: the sandbox needs 1 core per 4 concurrent executions (PLAN 5.7). Training jobs
+# CPUs: the sandbox needs 1 core per 4 concurrent executions (DESIGN.md 5.7). Training jobs
 # get 16 cores (sandbox.concurrency 48 = 12 cores, plus 4 for trainer/server); the
 # filter job gets 8 cores on one GPU (sandbox.concurrency 24 = 6 cores, plus 2).
-# embers ignores --partition unless the GPU type is in --gres (PROGRESS.md), so the
+# embers ignores --partition unless the GPU type is in --gres (docs/BUILD_LOG.md), so the
 # type is always explicit.
 set -euo pipefail
 GPU=${1:-h100}
@@ -23,7 +23,7 @@ esac
 EXCLUDE_NODES=${EXCLUDE_NODES-atl1-1-02-014-9-0}  # thermally throttling GPUs (scripts/ext1_common.sh)
 TRAIN="--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:2 --cpus-per-task=16 --mem=160G --time=08:00:00${EXCLUDE_NODES:+ --exclude=$EXCLUDE_NODES}"
 # Preemption and the 8 h limit: job.sbatch checkpoints on USR1/TERM and submits a
-# continuation with exactly these flags (PTS_SBATCH_ARGS; DECISIONS.md D12).
+# continuation with exactly these flags (PTS_SBATCH_ARGS; docs/DECISIONS.md D12).
 SIG="--signal=B:USR1@900"
 FILT="--qos=embers --partition=gpu-$GPU --gres=gpu:$GPU:1 --cpus-per-task=8 --mem=64G --time=08:00:00"
 FILTER_OUT=results/m6/filter
@@ -33,7 +33,7 @@ mkdir -p logs
 #    Resumable: if it is preempted, resubmit just this line and it skips finished problems.
 #    SKIP_FILTER=1: the filter already ran (results/m6/filter/pass_rates.jsonl exists).
 # MODEL: the policy to start RL from, e.g. MODEL=Llama-3.2-3B-Instruct-pts-sft after the SFT
-#    warm-up (pts/train/sft_warmup.py, DECISIONS.md D15). The RL problems stay the base
+#    warm-up (pts/train/sft_warmup.py, docs/DECISIONS.md D15). The RL problems stay the base
 #    model's 10-70% band either way.
 MODEL=${MODEL:-3b}
 DEP=""

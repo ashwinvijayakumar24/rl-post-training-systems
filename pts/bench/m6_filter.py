@@ -1,4 +1,4 @@
-"""Base-model pass rates on the code train split, for the 10-70% training filter (PLAN 5.2).
+"""Base-model pass rates on the code train split, for the 10-70% training filter (DESIGN.md 5.2).
 
 Runs the base model over every training problem (minus canary sources) with G sampled
 episodes each, through exactly the protocol the trainer uses (``agentic.*`` from the
@@ -14,7 +14,7 @@ Outputs in ``--out``:
   ``keep_band[0] <= pass_rate <= keep_band[1]``. A rerun skips ids already in the file,
   so a preempted job resumes where it stopped.
 - ``summary.json``: problem count, how many fall inside the band, the histogram of
-  passes out of G, the protocol-validity and submit rates (PLAN 5.2's "fewer than half
+  passes out of G, the protocol-validity and submit rates (DESIGN.md 5.2's "fewer than half
   of episodes produce a valid action sequence" trigger for an SFT warm-up), tool-wait
   share, and throughput.
 

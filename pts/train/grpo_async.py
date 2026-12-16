@@ -30,7 +30,7 @@ multi-turn "write, test, fix" episodes run against a local sandbox
 ``sandbox.*`` keys, the leaky reward mode, per-step episode metrics, and evaluation).
 The math path is unchanged.
 
-Preemption (DECISIONS.md D12, ``pts/train/resume.py``). Every ``checkpoint.every`` steps
+Preemption (docs/DECISIONS.md D12, ``pts/train/resume.py``). Every ``checkpoint.every`` steps
 or ``checkpoint.every_s`` seconds the trainer writes ``<out>/resume/`` (weights, AdamW
 state, LR schedule, RNG, policy version, prompt-stream position, counters), with the
 servers paused so the write is excluded from training time without rollouts running
@@ -87,7 +87,7 @@ DEFAULTS: dict = {
     "policy": "full",  # full | lora
     "lora": {"r": 16, "alpha": 32},
     # num_buffers: packed receive buffers, each on its own CUDA stream (vLLM default 2);
-    # 1 keeps every buffer on one stream (see PROGRESS.md M2, NaN after packed pushes)
+    # 1 keeps every buffer on one stream (see docs/BUILD_LOG.md M2, NaN after packed pushes)
     # verify: after each full-weight push, check the pushed tensors were finite and compare the
     # server's log-probs on a fixed prompt with the trainer's (debugging; costs ~1 s a step)
     "sync": {"method": "packed", "buffer_mb": 1024, "pause_mode": "keep", "num_buffers": 2,
@@ -196,7 +196,7 @@ async def verify_push(model, engines, version: int, nonfinite: list[str]) -> dic
 
     A healthy push gives a gap at bf16 noise (~0.01); garbage weights on the server give
     a large gap or non-finite log-probs, and ``nonfinite`` says whether the trainer sent
-    them. Used to localize the NaN after full-weight pushes (PROGRESS.md, M2)."""
+    them. Used to localize the NaN after full-weight pushes (docs/BUILD_LOG.md, M2)."""
     from pts.train.batching import token_logps
 
     out = {"nonfinite_sent": nonfinite[:5], "n_nonfinite_sent": len(nonfinite), "engines": []}

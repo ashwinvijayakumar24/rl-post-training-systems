@@ -3,9 +3,9 @@
 # needs. Override resources on the sbatch command line, e.g.
 #   sbatch --gres=gpu:2 --time=02:00:00 scripts/slurm/job.sbatch pts.bench.m0_pilot --model 1b
 # Defaults: embers (free; never inferno, which draws on the shared group allocation:
-# DECISIONS.md D11), H100 only, so numbers never mix GPU types.
+# docs/DECISIONS.md D11), H100 only, so numbers never mix GPU types.
 #
-# Long training runs survive preemption by SELF-RESUBMISSION (DECISIONS.md D12).
+# Long training runs survive preemption by SELF-RESUBMISSION (docs/DECISIONS.md D12).
 # On embers, PreemptMode=CANCEL: a preempted job is cancelled, never requeued, so
 # --requeue does not help. Instead:
 #   - Preemption: Slurm sends SIGTERM and allows GraceTime (1 h on embers) before SIGKILL.
@@ -58,7 +58,7 @@ shift
 STORE=$HOME/ps-simpliearn-0
 REPO=${REPO:-$STORE/rl-post-training-systems}
 PY=${PY:-$STORE/envs/grpo/bin/python}
-# pts is not pip-installed into the shared grpo env (DECISIONS.md D2); extras such as
+# pts is not pip-installed into the shared grpo env (docs/DECISIONS.md D2); extras such as
 # math-verify live in an overlay directory.
 export PYTHONPATH="$REPO:$STORE/envs/pts_extra${PYTHONPATH:+:$PYTHONPATH}"
 export HF_HOME=${HF_HOME:-$STORE/.hf_cache}

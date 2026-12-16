@@ -37,7 +37,7 @@ without making it worse:
    and fix its code over several turns beat single-turn RL with the same sample
    budget? Can a promotion gate catch a policy that learned to game a leaky reward?
 
-Model: Llama 3.2 (1B for the M1 check, 3B for the main runs; DECISIONS.md D9). All
+Model: Llama 3.2 (1B for the M1 check, 3B for the main runs; [DECISIONS.md](DECISIONS.md) D9). All
 GPU work ran on Georgia Tech's PACE Phoenix cluster on the free, preemptible `embers`
 tier (D11).
 
@@ -47,7 +47,7 @@ Measured in [grpo-rollout-profiling](https://github.com/ashwinvijayakumar24/grpo
 a GRPO step's time is dominated by rollouts, rollout time follows the longest sample,
 and full-weight sync from trainer to inference engine took 0.18 s across 338
 per-tensor calls. Those findings motivate streaming, asynchronous rollouts and bulk or
-adapter-only weight sync. See PLAN.md §1.3 for the full table.
+adapter-only weight sync. See [DESIGN.md](DESIGN.md) 1.3 for the full table.
 
 ## 3. Correctness checks before any speed claim
 
@@ -326,7 +326,7 @@ This is one before/after pair per arm. Source: `results/m6/loop_profile/`.
 - The `embers` tier is preemptible. M6 runs were preempted and resumed 23 times in
   total; 34 training steps were lost and redone. Each resume is logged in the run's
   `resumes.jsonl`. Throughput numbers use only training time.
-- External code benchmarks (EvalPlus, LiveCodeBench) from PLAN §5.7 were not run; the
+- External code benchmarks (EvalPlus, LiveCodeBench) from DESIGN.md 5.7 were not run; the
   forgetting check uses the held-out OOD split instead.
 
 ## 7. Reproducing

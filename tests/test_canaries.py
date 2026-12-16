@@ -1,4 +1,4 @@
-"""Impossible-task canaries (``data/code/canary.jsonl``, PLAN.md 5.5 item 4).
+"""Impossible-task canaries (``data/code/canary.jsonl``, docs/DESIGN.md 5.5 item 4).
 
 Built by ``python -m pts.data build-canaries``. The key property is checked with the
 real grader: each canary's reference solution PASSES its public tests and FAILS every

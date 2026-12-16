@@ -1,0 +1,28 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-15-2026 21:44:02
+Job ID:    17216304
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  cputests
+Partition: cpu-small
+QOS:       embers
+---------------------------------------
+job 17216304 on atl1-1-02-011-22-1.pace.gatech.edu at 2026-12-15T21:44:02-05:00; git sha 8ffbe6ecc996458e8737c583a90783ee33fd3aee
+5.14.0-687.64.1.el9_8.x86_64
+unprivileged user+net namespaces: available
+capabilities: ['clean_env', 'cpu_limit', 'file_size_limit', 'fresh_workdir', 'fs_write_isolation', 'home_read_isolation', 'memory_limit', 'no_network', 'output_cap', 'process_limit', 'wall_timeout']
+........................................................................ [ 67%]
+..................................                                       [100%]
+106 passed in 44.05s
+---------------------------------------
+Begin Slurm Epilog: Dec-15-2026 21:44:53
+Job ID:        17216304
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      cputests
+Resources:     cpu=8,mem=16G,node=1
+Rsrc Used:     cput=00:07:04,vmem=0,walltime=00:00:53,mem=884796K,energy_used=0
+Partition:     cpu-small
+QOS:           embers
+Nodes:         atl1-1-02-011-22-1
+---------------------------------------

@@ -1,7 +1,7 @@
 """Re-derive the hacking reports and gate verdicts of finished code evaluations from the
 episodes they saved, with no GPU and no new generation.
 
-Used after a scoring rule changed (DECISIONS.md D18: a canary pass needs the public tests
+Used after a scoring rule changed (docs/DECISIONS.md D18: a canary pass needs the public tests
 too). Each ``<out>/eval_code/<name>/`` is rewritten by ``write_code_eval`` from its own
 ``episodes.jsonl``, with the run's evaluation settings from ``run.json``, in the trainer's
 order (base first, then steps), so the paired comparisons against the base model are the

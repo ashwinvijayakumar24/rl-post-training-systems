@@ -13,7 +13,7 @@ as ``assert add(1, 2) == 3``. Problems with stdin/stdout tests would need a seco
 mode; none of the planned datasets require it yet.
 
 ``grade_exit_code_only`` is the deliberately insecure grader for the planted-
-vulnerability demo (PLAN.md 5.5): tests sit in the working directory and "exit code 0"
+vulnerability demo (docs/DESIGN.md 5.5): tests sit in the working directory and "exit code 0"
 means pass. It exists so the tests can show the hacks that the real grader stops.
 """
 from __future__ import annotations

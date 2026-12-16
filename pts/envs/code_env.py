@@ -1,4 +1,4 @@
-"""Multi-turn "write, test, fix" coding environment (PLAN.md section 5.2).
+"""Multi-turn "write, test, fix" coding environment (docs/DESIGN.md section 5.2).
 
 An episode:
 

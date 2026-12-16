@@ -1,9 +1,9 @@
-"""SFT warm-up on the base model's own protocol-valid transcripts (PLAN 5.2).
+"""SFT warm-up on the base model's own protocol-valid transcripts (DESIGN.md 5.2).
 
-Why: PLAN 5.2 says that if fewer than half of the base model's code episodes follow the
+Why: DESIGN.md 5.2 says that if fewer than half of the base model's code episodes follow the
 tool protocol, train the format first with a short SFT warm-up. Llama 3.2 3B followed it
 in 18.5% of filter episodes; the usual failure is a reply that ends after the code block
-without ``<run_tests/>`` or ``<submit/>`` (DECISIONS.md D15).
+without ``<run_tests/>`` or ``<submit/>`` (docs/DECISIONS.md D15).
 
 Data: transcripts the M6 filter kept (``valid_episodes.jsonl``: protocol-valid AND passing
 the hidden tests), taken only from problems the base model already solves more often than

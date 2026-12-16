@@ -1,4 +1,4 @@
-# Single-turn baseline for M6 (PLAN.md 5.7): identical to code_multi.yaml except that
+# Single-turn baseline for M6 (docs/DESIGN.md 5.7): identical to code_multi.yaml except that
 # each episode is one reply with no run_tests tool; the model must submit directly.
 # Same prompts per step and samples per prompt, so the arms see the same number of
 # samples. Training data, evaluation sets and the loss are the same.

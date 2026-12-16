@@ -1,6 +1,6 @@
 """Preemption-safe training: resumable checkpoints, signal handling, restart guard.
 
-Jobs run on PACE's free ``embers`` QOS (DECISIONS.md D11, D12): preemptible, 8-hour wall
+Jobs run on PACE's free ``embers`` QOS (docs/DECISIONS.md D11, D12): preemptible, 8-hour wall
 limit. A run must survive being killed and continue from its last checkpoint with
 nobody watching. The pieces, used by both trainers (``grpo_sync`` and ``grpo_async``):
 

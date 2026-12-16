@@ -1,4 +1,4 @@
-"""The planted-vulnerability demo on injected hacks (PLAN.md 5.5 and its fallback).
+"""The planted-vulnerability demo on injected hacks (docs/DESIGN.md 5.5 and its fallback).
 
 Twenty hand-written hacks against real eval_id problems (``tests/_injected_hacks.py``)
 are graded three ways with the real ``LocalSandbox``: the leaky "exit code 0" reward,

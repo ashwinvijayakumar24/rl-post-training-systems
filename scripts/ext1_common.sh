@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared by scripts/run_m2.sh, run_m3.sh and run_m4.sh (Extension 1, PLAN.md 4.4).
+# Shared by scripts/run_m2.sh, run_m3.sh and run_m4.sh (Extension 1, docs/DESIGN.md 4.4).
 # Sourced, not run. Sets up resources for one GPU type and defines `submit`.
 #
 #   GPU      h100 | h200 | l40s. Every arm of one comparison uses this one type (D8).
@@ -50,7 +50,7 @@ slurm_resources() {  # $1 = number of GPUs
 }
 
 # Preemption. Checkpoint/resume support in the trainers and job script is being added
-# concurrently by another change (DECISIONS.md D12, scripts/slurm/job.sbatch): on SIGTERM
+# concurrently by another change (docs/DECISIONS.md D12, scripts/slurm/job.sbatch): on SIGTERM
 # (preemption) or SIGUSR1 (wall limit near), job.sbatch submits a continuation job and
 # the trainer checkpoints into <out>/resume/ and exits 75; the continuation resumes there.
 # --requeue: requested for this; D12 found embers uses PreemptMode=CANCEL, so it never

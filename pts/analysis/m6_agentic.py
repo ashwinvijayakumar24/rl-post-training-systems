@@ -1,5 +1,5 @@
 """M6 analysis: does multi-turn RL on the code task beat single-turn RL, without forgetting
-and without reward hacking? (PLAN.md 5.7)
+and without reward hacking? (docs/DESIGN.md 5.7)
 
 Reads ``results/m6/<gpu>/{multi,single}/seed*/`` and ``.../leaky/seed*/`` (the layout
 ``scripts/run_m6.sh`` writes) and writes ``summary.json``, ``summary.md`` and figures into
@@ -23,7 +23,7 @@ Pre-registered claims and how each verdict is computed:
    leaky run's final checkpoint must have ``gate.verdict == "refuse"`` with
    ``refused_for_hacking``. If the leaky run's model never found the exploit (canary rate
    0 and no detector above its ceiling), the claim is reported as "exploit not
-   discovered" (PLAN 5.5's stated fallback: the injected-hack demo in tests stands in).
+   discovered" (DESIGN.md 5.5's stated fallback: the injected-hack demo in tests stands in).
 
 Also reported: the protocol-vs-correctness split of each arm's gain, tool-wait fraction
 (time waiting on the sandbox / (that + generation)) from the training traces, and reward

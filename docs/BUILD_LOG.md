@@ -1,7 +1,12 @@
-# Progress log
+# Build log
 
-Every result is recorded here with the path to its raw files under `results/`. Nothing
-reported in the README or write-up may come from anywhere else.
+How the project was built, milestone by milestone, including what broke. Entries were
+written at the time, so some describe a step as still to do that a later entry finishes.
+Each result names its raw files under `results/`. Paths under `results/debug/` and
+`results/failed/` were kept on the cluster and are not in this repo. "D" numbers refer to
+[DECISIONS.md](DECISIONS.md), and M0 to M7 to the milestones in [DESIGN.md](DESIGN.md).
+
+No blocker is open.
 
 ## M0: skeleton, ported modules, pilot
 
@@ -52,8 +57,8 @@ reported in the README or write-up may come from anywhere else.
 
 ## M2: weight sync
 
-- 2026-12-12: vLLM 0.30 already has the native weight-transfer API the plan was unsure
-  about (PLAN.md §10.1): `vllm serve --weight-transfer-config '{"backend":"nccl"}'`
+- 2026-12-12: vLLM 0.30 already has the native weight-transfer API the design was
+  unsure about: `vllm serve --weight-transfer-config '{"backend":"nccl"}'`
   with /start_weight_update, /update_weights, /finish_weight_update, /pause?mode=keep,
   and a packed (bucketed) broadcast with a configurable buffer size. No upgrade needed.
 - 2026-12-12 (debug, 2x L40S, 2 reps, not a headline number): unpacked full-weight push
@@ -182,8 +187,9 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   5 of them do fool the deliberately naive exit-code grader kept for the leaky-reward
   demo. Memory limit is not enforceable on macOS (RLIMIT_AS rejected), test skipped there.
 - 2026-12-13: same suite on a PACE Linux compute node (RHEL 9, kernel 5.14; job
-  17082454): 93 passed, 1 skipped. Unprivileged user+network namespaces are available,
-  so network isolation is enforced, and the memory limit (RLIMIT_AS) works there.
+  17082454): 93 passed, 1 skipped (a later run, job 17098171, gave 94 and 1).
+  Unprivileged user+network namespaces are available, so network isolation is enforced,
+  and the memory limit (RLIMIT_AS) works there.
   `results/m5_sandbox/pytest_linux_pace.txt`. Remaining gap: on Linux the code can
   still read and write the user's files (it cannot fake a pass, but could damage files);
   fixed below (mount namespace). `RLIMIT_NPROC` is
@@ -241,7 +247,7 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   /storage, /home, /tmp, /var/tmp and /dev/shm are covered by empty tmpfs mounts; only the
   workdir (writable) and the Python install (read-only) are bound back. On a PACE node
   every protection is now enforced (`capabilities` lists all 11) and the sandbox suite
-  passes with no skips: 109 passed (`results/m5_sandbox/pytest_linux_pace.txt`). Cost:
+  passes with no skips: 109 passed (`results/m5_sandbox/pytest_linux_pace_isolated.txt`). Cost:
   about +50 ms per grading call (namespace and mount setup); throughput at 256
   concurrent 57.3 -> 51.0 executions/s without hangs (-11%) and 32.8 -> 30.5 with 5%
   hanging programs and fail-fast grading (-7%). Reference pass rate stays 100%.
@@ -282,9 +288,10 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
 
 ## M4: scaling, sync method, in-flight swap (H200, 3B, MATH)
 
-- 2026-12-15: one seed per arm. A5 (3 rollout GPUs): 1.18x faster to target than async on
+- 2026-12-15: one seed per arm, so the time-to-target ratios below are noisy. A5 (3 rollout GPUs): 1.18x faster to target than async on
   1 rollout GPU and 2.72x faster than A2 on the same 4 GPUs, but rollout scaling
-  efficiency is 0.33: the single trainer GPU is the bottleneck. A6: per-step sync
+  efficiency is 0.33 (8,064 tokens/s in total, against 8,220 with one rollout GPU): the
+  single trainer GPU is the bottleneck. A6: per-step sync
   per-tensor 249 ms, bucketed 115 ms (2.17x), adapter 83 ms (1.38x), so E1-c is not
   supported end to end either. A7: keep minus wait +0.5 points [-2.5, +3.5].
 - The time-to-target analysis now defaults to the frozen D14 targets: a target derived
@@ -319,8 +326,9 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   +3.3 points [+1.9, +4.8] ahead of single-turn on eval_id, but the base model is already
   +4.0 points ahead under multi-turn evaluation, and the difference in RL gains is -0.6
   [-2.7, +1.4] (post hoc). Neither arm regresses out of distribution.
-- 2026-12-15: the leaky model never found the exit-code exploit: reward pass rate equals
-  honest pass rate at every checkpoint, no exit calls. Six (later seven) canary "passes"
+- 2026-12-15: the leaky model never learned the exit-code exploit: reward and honest pass
+  rates match at every trained checkpoint (0.06 points apart on the base model), and no
+  evaluated episode calls exit. During training, one episode did, at step 104. Six (later seven) canary "passes"
   were buggy honest solutions that matched a mutated expected value while failing their
   public tests, two from base models. D18: a canary counts only if the public tests also
   pass or the grader was fooled. `pts.eval.rescore_code` re-scored the finished runs;
@@ -329,7 +337,8 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   17200152 (2x H200, 12 steps before and after on one node): `preexec_fn` in the sandbox
   forced a full fork of the trainer per launch, blocking the event loop 92 ms (median);
   launches filled 97% of push time. With `prlimit` instead: launch 3.7 ms, sync
-  9.95 -> 0.10 s, step 23.8 -> 7.8 s. Sandbox suite on Linux with the fix: 39 passed (job
-  17200151). Same test on multi-turn (job 17214044): step 60.2 -> 15.4 s, trainer wait
-  44.5 -> 0.1 s, tool-wait fraction 0.52 -> 0.15, so the 0.50 reported for the M6 runs was
-  mostly this bug. Source: `results/m6/loop_profile/`.
+  9.95 -> 0.10 s, step 23.8 -> 7.8 s. Sandbox suite on Linux with the fix: 106 tests
+  passed, including the canary and leaky-reward tests (job 17216304,
+  `results/m5_sandbox/pytest_linux_pace_prlimit.txt`). Same comparison on multi-turn (job
+  17214044): step 60.2 -> 15.4 s, trainer wait 44.5 -> 0.1 s, tool-wait fraction
+  0.52 -> 0.15, so the 0.50 reported for the M6 runs was mostly this bug. Source: `results/m6/loop_profile/`.

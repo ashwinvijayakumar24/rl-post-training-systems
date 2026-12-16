@@ -16,7 +16,7 @@ A run directory is what ``pts.train.grpo_async`` writes:
 Every reader here tolerates missing files and a truncated last trace line (a job killed
 mid-write), and records what is missing instead of raising.
 
-Definitions used by every Extension 1 analysis (PLAN.md 4.4):
+Definitions used by every Extension 1 analysis (docs/DESIGN.md 4.4):
 
 - **Training wall clock at step s** = the sum of ``total_s`` over steps 1..s (wait for
   data + train + weight push). It excludes checkpoint saving for held-out evaluation,
@@ -29,7 +29,7 @@ Definitions used by every Extension 1 analysis (PLAN.md 4.4):
   accuracy is >= the target. Checkpoint resolution, no interpolation. The target is
   90% of A2's final accuracy (mean over A2 seeds), fixed before the main runs; pass it
   explicitly once it is frozen.
-- **Time to target reward**: PLAN.md defines a target only for accuracy; the same rule
+- **Time to target reward**: docs/DESIGN.md defines a target only for accuracy; the same rule
   is applied to training reward: target = 90% of A2's final reward (mean of its last
   ``REWARD_WINDOW`` steps, averaged over seeds), and the time is the training wall clock
   at the first step whose trailing ``REWARD_WINDOW``-step mean reward is >= the target.
@@ -63,7 +63,7 @@ from pts.eval.bootstrap import paired_diff_ci, bootstrap_ci
 
 REWARD_WINDOW = 10
 TARGET_FRAC = 0.9
-# DECISIONS.md D14: the E1-a targets for 3B on MATH-500, frozen before the main runs. The
+# docs/DECISIONS.md D14: the E1-a targets for 3B on MATH-500, frozen before the main runs. The
 # derived rule (TARGET_FRAC x A2's final accuracy) falls below the base model there.
 D14_TARGET_ACC = 0.493
 D14_TARGET_REWARD = 0.558
@@ -323,7 +323,7 @@ def run_metrics(run: Run) -> dict:
                "sync_method": run.c("sync.method"), "pause_mode": run.c("sync.pause_mode"),
                "rollout_gpus": run.c("async.rollout_gpus"), "model": run.c("model"),
                "steps_done": len(run.steps), "max_steps": run.c("grpo.max_steps"),
-               # preemption resumes (DECISIONS.md D12): work redone after a kill is not in total_s
+               # preemption resumes (docs/DECISIONS.md D12): work redone after a kill is not in total_s
                "resumes": len((run.header or {}).get("resumes", [])),
                "lost_s": (run.summary or {}).get("lost_s")}
     if not run.steps:
@@ -490,7 +490,7 @@ def targets(a2_runs: list[Run], target_acc: float | None, target_reward: float |
 def gpu_consistency(arms: dict[str, dict]) -> str | None:
     names = {g for a in arms.values() for g in a.get("gpus", [])}
     if len(names) > 1:
-        return f"arms ran on different GPU types {sorted(names)}: comparisons are confounded (DECISIONS.md D8)"
+        return f"arms ran on different GPU types {sorted(names)}: comparisons are confounded (docs/DECISIONS.md D8)"
     return None
 
 

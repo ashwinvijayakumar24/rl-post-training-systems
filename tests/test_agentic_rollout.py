@@ -1,4 +1,4 @@
-"""Multi-turn episode rollouts (PLAN.md 5.4): masks, token sequence, rewards via the
+"""Multi-turn episode rollouts (docs/DESIGN.md 5.4): masks, token sequence, rewards via the
 real LocalSandbox, and the async controller running groups of episodes. CPU only."""
 import asyncio
 import itertools

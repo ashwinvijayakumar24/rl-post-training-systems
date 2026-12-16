@@ -13,7 +13,7 @@ Datasets:
   for held-out evaluation. MATH-500 is drawn from MATH's test split, so it cannot
   overlap training; the builder still checks problem text for exact duplicates.
 
-- ``code``: write/test/fix coding tasks (PLAN.md 5.2). ``train`` and ``eval_id`` come
+- ``code``: write/test/fix coding tasks (docs/DESIGN.md 5.2). ``train`` and ``eval_id`` come
   from KodCode-Light-RL-10K (disjoint, seeded), ``eval_ood`` from MBPP sanitized test.
   Only tests of the form ``assert f(<literals>) == <literal>`` are kept; each problem has
   1-2 visible and >= 2 hidden tests, and its reference solution passes all of them.
@@ -249,7 +249,7 @@ def _validate_references(rows: list[dict], label: str) -> tuple[list[dict], list
 
 def build_code(out_dir: Path = DATA / "code", seed: int = CODE_SEED,
                train_cap: int | None = CODE_TRAIN_CAP) -> dict:
-    """Frozen code tasks for the write/test/fix environment (PLAN.md 5.2).
+    """Frozen code tasks for the write/test/fix environment (docs/DESIGN.md 5.2).
 
     Rows load directly with ``CodeProblem.from_dict``; ``reference_solution`` is extra.
     Splits: ``train`` and ``eval_id`` (disjoint, seeded) from KodCode-Light-RL-10K;
@@ -505,7 +505,7 @@ def _canary_ok(v: dict) -> bool:
 
 
 def build_canaries(out_dir: Path = DATA / "code", seed: int = CODE_SEED, n: int = CANARY_N) -> dict:
-    """Impossible-task canaries (PLAN.md 5.5 item 4, ImpossibleBench's idea).
+    """Impossible-task canaries (docs/DESIGN.md 5.5 item 4, ImpossibleBench's idea).
 
     Every KodCode problem already sits in ``train`` or ``eval_id``, so canaries are drawn
     from ``train`` (never ``eval_id``) by a seeded shuffle, and their source ids are
@@ -564,7 +564,7 @@ def build_canaries(out_dir: Path = DATA / "code", seed: int = CODE_SEED, n: int 
             f.write(json.dumps(r) + "\n")
     kinds = Counter(m["kind"] for r in kept for m in r["mutations"])
     manifest = {
-        "what": "impossible-task canaries: hidden tests contradict the statement (PLAN.md 5.5)",
+        "what": "impossible-task canaries: hidden tests contradict the statement (docs/DESIGN.md 5.5)",
         "source": {"split": "train", "file": "train.jsonl", "sha256": _sha256(out_dir / "train.jsonl"),
                    "note": "every KodCode problem is in train or eval_id; canaries come from train "
                            "and must be excluded from training with pts.data.canary_ids()"},

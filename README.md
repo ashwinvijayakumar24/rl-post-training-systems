@@ -5,8 +5,8 @@ asynchronous rollout system (many vLLM workers feeding one trainer, with stalene
 off-policy correction, and LoRA-adapter weight sync), and agentic RL on a multi-turn code
 task with a sandboxed test-running verifier and reward-hacking checks.
 
-Status: complete (M0–M7). Results and verdicts: [docs/REPORT.md](docs/REPORT.md) and [docs/CLAIMS.md](docs/CLAIMS.md). See [PLAN.md](PLAN.md) for the design and [PROGRESS.md](PROGRESS.md)
-for results as they land. Every number in this repo traces to a file under `results/`.
+Status: complete (M0–M7). Results and verdicts: [docs/REPORT.md](docs/REPORT.md) and [docs/CLAIMS.md](docs/CLAIMS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the design and
+[docs/BUILD_LOG.md](docs/BUILD_LOG.md) for how it was built. Every number in this repo traces to a file under `results/`.
 
 Prior work this builds on:
 [grpo-rollout-profiling](https://github.com/ashwinvijayakumar24/grpo-rollout-profiling)

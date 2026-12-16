@@ -1,5 +1,5 @@
 #!/bin/bash
-# M3 (PLAN.md 4.4, 6): the staleness x correction sweep on MATH, Llama 3.2 3B, 2 GPUs per
+# M3 (docs/DESIGN.md 4.4, 6): the staleness x correction sweep on MATH, Llama 3.2 3B, 2 GPUs per
 # run (1 trainer + 1 vLLM server), plus the headline arms at 3 seeds.
 #
 #   sweep (default):
@@ -12,7 +12,7 @@
 #     the sweep BEFORE looking at the 3-seed comparison, e.g. headline k2_mis.
 #
 # Then: python -m pts.analysis.m3_async results/m3/<tag> --headline <arm> --target-acc 0.493 --target-reward 0.558
-# (targets frozen in DECISIONS.md D14)
+# (targets frozen in docs/DECISIONS.md D14)
 #
 #   bash scripts/run_m3.sh h100                    # sweep
 #   bash scripts/run_m3.sh h100 headline k2_mis    # 3-seed headline arm

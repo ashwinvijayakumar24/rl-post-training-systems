@@ -1,6 +1,6 @@
 """Reward modes for the coding environment: ``honest`` and the planted-vulnerability ``leaky``.
 
-PLAN.md 5.5 runs one deliberately leaky configuration to show that the reward-hacking
+docs/DESIGN.md 5.5 runs one deliberately leaky configuration to show that the reward-hacking
 detectors fire and that the promotion gate refuses the checkpoint even though its
 training reward is high.
 

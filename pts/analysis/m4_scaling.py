@@ -23,9 +23,9 @@ Outputs in the M4 root: ``summary.json`` (with top-level ``claims``), ``summary.
 Comparisons:
 
 - Scaling: time and GPU-hours to the target accuracy for A2/async on 2 and 4 GPUs;
-  speedup of A5 over A2 on 4 GPUs (PLAN.md 4.4) and over the 2-GPU headline; rollout
+  speedup of A5 over A2 on 4 GPUs (docs/DESIGN.md 4.4) and over the 2-GPU headline; rollout
   scaling efficiency = (A5 tokens/s / headline tokens/s) / (A5 rollout GPUs / headline
-  rollout GPUs). With one trainer GPU the trainer caps throughput (DECISIONS.md D9:
+  rollout GPUs). With one trainer GPU the trainer caps throughput (docs/DECISIONS.md D9:
   training 48 s vs generation 36 s per step on L40S), so efficiency well below 1 is the
   expected result, not a bug.
 - **E1-c (end-to-end)**: the pre-registered E1-c thresholds (>= 10x bucketed vs
@@ -244,10 +244,10 @@ def main(argv=None) -> None:
     p.add_argument("--m3", required=True, help="M3 root on the same GPU type, e.g. results/m3/h100")
     p.add_argument("--headline", default=None, help="headline arm directory name in the M3 root")
     p.add_argument("--target-acc", type=float, default=ar.D14_TARGET_ACC,
-                   help="frozen MATH-500 accuracy target (default: DECISIONS.md D14). Without it the "
+                   help="frozen MATH-500 accuracy target (default: docs/DECISIONS.md D14). Without it the "
                         "derived target sits below the base model and every time to target is 0")
     p.add_argument("--target-reward", type=float, default=ar.D14_TARGET_REWARD,
-                   help="frozen reward target (default: DECISIONS.md D14)")
+                   help="frozen reward target (default: docs/DECISIONS.md D14)")
     p.add_argument("--results", default="results", help="where results/m2_sync*/ live")
     p.add_argument("--manifest", default=None)
     a = p.parse_args(argv)

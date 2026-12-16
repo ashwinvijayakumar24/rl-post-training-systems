@@ -1,4 +1,4 @@
-"""M5 sandbox throughput benchmark (PLAN.md 5.7). CPU only: no torch, no GPU.
+"""M5 sandbox throughput benchmark (docs/DESIGN.md 5.7). CPU only: no torch, no GPU.
 
 What it measures. Each "execution" is one full grading call, exactly what an episode
 does on ``run_tests`` or at the end: ``grade(sandbox, code, tests)`` through the

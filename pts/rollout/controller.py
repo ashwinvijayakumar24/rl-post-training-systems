@@ -26,7 +26,7 @@ Engine interface used here (both ``HTTPEngine`` and the test ``FakeEngine`` prov
 ``version`` (int attribute) and ``async generate_group(row, n, max_tokens,
 temperature, seed) -> list[Trajectory]``.
 
-Multi-turn episodes (PLAN.md 5.4): pass ``rollout_fn(engine, row, n, seed) ->
+Multi-turn episodes (docs/DESIGN.md 5.4): pass ``rollout_fn(engine, row, n, seed) ->
 list[Trajectory]`` to run a whole group of episodes instead of one generation call
 (``pts.rollout.agentic.code_group_rollout`` builds one). The group stays on the engine
 the controller picked, so every turn of every episode in it reuses that engine's prefix

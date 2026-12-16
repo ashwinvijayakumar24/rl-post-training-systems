@@ -22,7 +22,7 @@ so the accumulated gradient equals the gradient of the full-batch loss:
 ``old_logp`` is None: each batch gets exactly one optimizer step, so the policy that
 generated the PPO ratio's denominator is the current one, and an extra no-grad forward
 pass to compute it (which TRL runs whenever vLLM's importance correction is on) would
-return the same numbers. Skipping it is a measured saving (PROGRESS.md, M1).
+return the same numbers. Skipping it is a measured saving (docs/BUILD_LOG.md, M1).
 """
 from __future__ import annotations
 

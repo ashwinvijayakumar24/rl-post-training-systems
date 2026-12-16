@@ -123,7 +123,7 @@ class HTTPEngine:
         version-specific ``cache_salt`` keeps each policy version's cache separate, even
         while requests from the old version are still running (``/reset_prefix_cache``
         cannot free blocks that running requests hold). Found by the M2 correctness
-        check, 2026-12-13 (PROGRESS.md)."""
+        check, 2026-12-13 (docs/BUILD_LOG.md)."""
         # vLLM rejects salts over 128 characters or containing '@', '/', '\\' or NUL.
         name = re.sub(r"[@/\\\x00]", "_", self.adapter or "policy")[:100]
         return f"{name}-v{version}"

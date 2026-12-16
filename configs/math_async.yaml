@@ -1,6 +1,6 @@
 # Extension 1 base config: MATH, long reasoning (2,048-token cap), disaggregated.
-# Arms vary async.k, sync.method/policy and async.rollout_gpus (PLAN.md §4.4).
-# Model and the exact batch size are settled by the M0 pilot (DECISIONS.md).
+# Arms vary async.k, sync.method/policy and async.rollout_gpus (docs/DESIGN.md §4.4).
+# Model and the exact batch size are settled by the M0 pilot (docs/DECISIONS.md).
 model: 1b
 task: math
 policy: full

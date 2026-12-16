@@ -6,12 +6,12 @@ Reads ``<root>/<arm>/seed<s>/`` run directories written by ``pts.train.grpo_asyn
 ``results/m3/h100`` from ``scripts/run_m3.sh``. Arms are identified by their resolved
 config in run.json, not by directory name:
 
-- **A2** = ``async.k == 0`` with one rollout GPU (DECISIONS.md D7);
+- **A2** = ``async.k == 0`` with one rollout GPU (docs/DECISIONS.md D7);
 - **sweep cells** = ``async.k >= 1`` with one rollout GPU, one per (k, correction);
 - **headline async arm** = ``--headline <arm dir>``; if not given, the async arm with the
   most seeds (ties: fastest to target), and the summary says it was chosen that way.
 
-Corrections map to PLAN.md's names as: ``none`` = no correction, ``tis`` = truncated IS
+Corrections map to docs/DESIGN.md's names as: ``none`` = no correction, ``tis`` = truncated IS
 (cap 2), ``mis`` = decoupled PPO with masked IS (token band [0.5, 5]; with one optimizer
 step per batch the proximal policy is the current one, so this IS the decoupled
 objective), ``seq_mis`` = TRL's sequence-level mask (the trainer default).
@@ -20,7 +20,7 @@ Outputs in ``<root>``: ``summary.json`` (top-level ``claims``), ``summary.md``,
 ``curves.png`` (reward vs step and vs wall clock; held-out accuracy vs wall clock and vs
 samples consumed; one column per k), ``staleness.png`` and ``mismatch.png``.
 
-Claims (PLAN.md 4.4; thresholds pre-registered in DECISIONS.md):
+Claims (docs/DESIGN.md 4.4; thresholds pre-registered in docs/DECISIONS.md):
 
 - **E1-a**: speedup = mean A2 time-to-target / mean headline time-to-target (training
   wall clock; target accuracy = 90% of A2's final accuracy, pass ``--target-acc`` once
@@ -28,7 +28,7 @@ Claims (PLAN.md 4.4; thresholds pre-registered in DECISIONS.md):
   point estimate is >= 1.4, and (3) the headline's final MATH-500 accuracy (seeds
   pooled) is >= the lower end of A2's 95% bootstrap CI ("within the A2 CI"; being above
   it is not a failure). Pending while either arm has fewer than ``--min-seeds`` (3)
-  finished seeds. The speedup is also compared with the 1.75x bound from DECISIONS.md
+  finished seeds. The speedup is also compared with the 1.75x bound from docs/DECISIONS.md
   D9; a measured speedup above it points to a confound, not a success.
 - **E1-b**: at k = 8, decoupled PPO with masked IS (``mis``) loses less held-out
   accuracy than no correction (``none``). Loss = A2 accuracy - arm accuracy, so this is

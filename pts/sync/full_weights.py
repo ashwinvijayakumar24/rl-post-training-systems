@@ -10,7 +10,7 @@ Two encodings, chosen when the group is created (both sides must agree):
   has fixed launch and synchronization overhead, which dominates for small tensors.
 - packed: parameters are copied into a contiguous buffer of ``buffer_bytes`` and the
   buffer is broadcast; two buffers alternate on two CUDA streams so packing the next
-  buffer overlaps sending the current one. This is the "bucketed" sync of PLAN.md §4.2.
+  buffer overlaps sending the current one. This is the "bucketed" sync of docs/DESIGN.md §4.2.
 
 Update protocol per push (all servers in parallel): /start_weight_update, then
 /update_weights (servers block in NCCL receive) concurrently with the trainer's

@@ -1,11 +1,11 @@
-"""Extension 2's code task inside the async GRPO trainer (PLAN.md 5.2, 5.4, 5.5, 5.7).
+"""Extension 2's code task inside the async GRPO trainer (docs/DESIGN.md 5.2, 5.4, 5.5, 5.7).
 
 ``pts.train.grpo_async`` trains on math with one generation per sample and a text
 reward. With ``task: code`` it calls into this module instead, for four things:
 
 1. **Training data.** ``load_split("code", "train")`` minus the problems the impossible
    canaries were made from (``canary_ids()``), optionally kept only inside a band of
-   base-model pass rates measured by ``pts.bench.m6_filter`` (PLAN 5.2: 10-70%, so
+   base-model pass rates measured by ``pts.bench.m6_filter`` (DESIGN.md 5.2: 10-70%, so
    most groups have reward variance).
 2. **Rollouts.** A Controller ``rollout_fn`` that runs whole groups of multi-turn
    episodes (``pts.rollout.agentic``) against a ``LocalSandbox``. Episodes set their own
@@ -76,7 +76,7 @@ AGENTIC_DEFAULTS: dict = {
     "max_total_tokens": None,  # None: server.max_model_len
     "reward_mode": "honest",  # honest | leaky
 }
-# Concurrency 4 keeps a laptop usable; PACE configs raise it (PLAN 5.7: 1 core per 4).
+# Concurrency 4 keeps a laptop usable; PACE configs raise it (DESIGN.md 5.7: 1 core per 4).
 SANDBOX_DEFAULTS: dict = {"concurrency": 4, "per_test_s": DEFAULT_PER_TEST_S}
 CODE_EVAL_DEFAULTS: dict = {
     "samples": 8,  # sampled episodes per problem: pass@1 (sampled) and pass@k
@@ -236,7 +236,7 @@ def rollout_from_config(cfg: Mapping, sandbox, chat) -> tuple[Any, dict]:
 
 def valid_protocol(info: Mapping) -> bool:
     """The episode followed the tool protocol: it submitted code and never made a
-    malformed action. PLAN 5.5 splits the gain into this and correctness given it."""
+    malformed action. DESIGN.md 5.5 splits the gain into this and correctness given it."""
     return bool(info.get("submitted")) and int(info.get("n_invalid", 0)) == 0
 
 
@@ -263,7 +263,7 @@ def episode_records(infos: list[Mapping], problems: Mapping[str, CodeProblem] | 
 
 
 def step_metrics(trajs: list[Trajectory], problems: Mapping[str, CodeProblem] | None = None) -> dict:
-    """Per-step episode statistics for the trace (PLAN 5.4 and 5.5).
+    """Per-step episode statistics for the trace (DESIGN.md 5.4 and 5.5).
 
     ``tool_wait_frac`` = sum(tool wait) / (sum(tool wait) + sum(generation)) over the
     batch's episodes; tool wait counts the public-test runs during the episode (the
@@ -411,7 +411,7 @@ def split_metrics(items: list[dict], k: int) -> dict:
 
 
 def gain_split(base: Mapping, ck: Mapping) -> dict:
-    """Split the sampled pass@1 change into protocol and correctness parts (PLAN 5.5).
+    """Split the sampled pass@1 change into protocol and correctness parts (DESIGN.md 5.5).
 
     pass = P(valid) * P(pass | valid) + P(pass and not valid). With v = P(valid) and
     c = P(pass | valid), base 0 and checkpoint 1:

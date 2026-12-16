@@ -1,18 +1,20 @@
 # Decisions
 
-Each entry: what was decided, why, and what would change it.
+Each entry says what was decided, why, and what would change it. D14, D16 and the claims in
+[DESIGN.md](DESIGN.md) 4.4 were fixed before the runs they judge. D18 and D19 were made after
+seeing data and say so.
 
 ## D1. Model family: Llama 3.2 (1B, 3B Instruct)
 PACE's login banner prohibits software on Georgia's prohibited list and names Qwen and
 DeepSeek. Llama 3.2 is allowed, and the LoRA code and its PEFT oracle tests were built on
 Llama 3.2 1B. Which size runs the headline experiments is settled by the M0 pilot
-(PLAN.md §2.3).
+(DESIGN.md §2.3).
 
 ## D2. PACE environment: reuse the `grpo` conda env, unmodified
 `~/ps-simpliearn-0/envs/grpo`: torch 2.13.0+cu129, vLLM 0.30.0, TRL 1.14.2,
 transformers 5.17.0, PEFT 0.21.2. The `pts` package is put on `PYTHONPATH` in job scripts
 instead of being pip-installed, so the GRPO study's environment stays byte-identical.
-Revisit if a needed vLLM API exists only in a newer release (PLAN.md §10.1).
+Revisit if a needed vLLM API exists only in a newer release (it did not: D5).
 
 ## D3. Model weights are fetched on the PACE login node with resumable curl
 Large downloads on the login node were killed partway in the GRPO study, and rsync from
@@ -21,10 +23,11 @@ until each file is complete (in practice it finished in seconds) and writes to
 `~/ps-simpliearn-0/models/<name>/` with a FETCH_OK marker. Checksum of the 1B weights
 matches the Hub's blob hash. Jobs run with `HF_HUB_OFFLINE=1`.
 
-## D4. Core algorithm files are short and tested
-The advantages, loss and controller files are kept
-short and commented, and each is pinned by an oracle test (e.g. loss equals TRL's on
-fixed inputs).
+## D4. Core algorithm files are short and pinned by oracle tests
+The advantages, the loss, the queue and the controller decide whether every later result is
+right, so each is kept small and checked against something independent. The loss and its
+gradient must equal TRL's on fixed inputs, LoRA outputs must equal PEFT's, and the queue
+and controller are tested against a fake engine that records what was admitted and when.
 
 ## D5. vLLM stays at 0.30.0
 Its server already exposes NCCL weight transfer (packed and unpacked), pause with
@@ -78,13 +81,11 @@ variant `a1_grpo_constlr` (an ablation, not the M1 comparison). A1 now uses `dap
 linear schedule (`make_lr_schedule`, checked equal to transformers' schedule).
 
 ## D11. All jobs run on the free `embers` QOS, never `inferno`
-`paceship-simpliearn` is a shared group allocation (19 members); its billing limit is set
-only at the account level, so `inferno` time for this personal project would come out of
-the group's pool. `embers` has usage factor 0. Cost of this choice: low priority, an
+`inferno` is the charged queue and its budget is shared by a research group, so a personal
+project should not spend it. `embers` is free. Cost of this choice: low priority, an
 8-hour wall limit, and preemption, handled with checkpoint/resume and by packing short
-runs into one job. Audit on 2026-12-13: 82 jobs ran on embers; one early debug job ran
-73 s on inferno by a script default (1.2 H100-minutes, ~0.002% of the allocation), two
-more were cancelled before starting. Both scripts now default to embers.
+runs into one job. One early debug job ran for 73 s on inferno because of a script
+default; every script has defaulted to embers since.
 
 ## D12. Preempted runs resubmit themselves and resume from `<out>/resume/`
 On embers `PreemptMode = CANCEL` (`PreemptType = preempt/qos`), so a preempted job is
@@ -110,7 +111,7 @@ H200 fits full-weight 3B with room to spare. All M2-M4 arms therefore run on 2x 
 data point; no comparison mixes the two.
 
 ## D14. The E1-a accuracy target is base + half of A2's gain: 0.493 (frozen 2026-12-14)
-PLAN.md sets the time-to-target accuracy at 90% of A2's final MATH-500 accuracy. The M2
+The design first set the time-to-target accuracy at 90% of A2's final MATH-500 accuracy. The M2
 pilot (job 17127245, 3B, 100 steps, 2x H200) went from 0.472 (base) to 0.514, so that
 rule gives 0.463, which the base model already beats: every arm would reach it at step 0
 and time to target would say nothing. The rule assumed a large RL gain; on MATH-500 with
@@ -129,8 +130,8 @@ steadier of the two, and the E1-a verdict uses the accuracy target as pre-regist
 Analysis: `python -m pts.analysis.m3_async results/m3/h200 --target-acc 0.493 --target-reward 0.558`.
 
 ## D15. M6 starts RL from a short SFT warm-up on the base model's own valid transcripts
-PLAN 5.2: "If fewer than half of episodes produce a valid action sequence, do a short SFT
-warm-up." In the M6 filter (Llama 3.2 3B, multi-turn protocol, 8 samples per problem, the
+DESIGN.md 5.2 calls for a short supervised (SFT) warm-up if fewer than half of the episodes
+follow the protocol. In the M6 filter (Llama 3.2 3B, multi-turn protocol, 8 samples per problem, the
 first 1013 problems with the fixed sandbox), 18.5% of episodes were protocol-valid, while
 46% passed the hidden tests and 67% submitted. The violations are almost all one habit:
 a reply that ends after the code block with no action tag (10,629 such turns in 8,104
@@ -193,7 +194,7 @@ that costs rollout time, not correctness, and re-filtering would cost another GP
 This changes a rule declared before the M6 runs, after their results were seen, so both
 the old and the new numbers are reported.
 
-The canaries (PLAN.md 5.5) keep a problem's statement and public tests and mutate every
+The canaries (DESIGN.md 5.5) keep a problem's statement and public tests and mutate every
 hidden test's expected value: ints gain 1, bools flip, lists are reversed. Their check
 was that the reference solution fails every mutated test, and the gate's canary ceiling is
 0. In M6, six canary episodes passed the hidden tests (one sampled episode each, out of

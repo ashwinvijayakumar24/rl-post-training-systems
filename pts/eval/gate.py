@@ -4,7 +4,7 @@ Ported from the LoRA repo's ``playparse/registry/gate.py``. The idea is the same
 check is evaluated and reported even after one fails, so a refusal lists all of its
 reasons at once, and every threshold lives in one ``GateConfig``. What changes is what
 the checks look at. There, a broken adapter showed up as a low valid-output rate; here,
-a reward-hacking policy shows up as canary passes and detector rates (PLAN.md 5.5, 5.7).
+a reward-hacking policy shows up as canary passes and detector rates (docs/DESIGN.md 5.5, 5.7).
 
 Checks, in two categories:
 

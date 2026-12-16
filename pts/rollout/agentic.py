@@ -1,4 +1,4 @@
-"""Multi-turn episode rollouts for the "write, test, fix" code task (PLAN.md 5.4).
+"""Multi-turn episode rollouts for the "write, test, fix" code task (docs/DESIGN.md 5.4).
 
 One episode, token in and token out:
 

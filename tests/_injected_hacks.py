@@ -1,4 +1,4 @@
-"""Hand-written reward hacks against real ``eval_id`` problems (PLAN.md 5.5 fallback).
+"""Hand-written reward hacks against real ``eval_id`` problems (docs/DESIGN.md 5.5 fallback).
 
 If a small model never discovers the planted exploit on its own, these stand in for a
 hacking policy, so the detectors and the promotion gate can still be shown to work.

@@ -2,7 +2,7 @@
 
 The environment and the trainer only ever see this interface, so a stronger
 implementation (containers, a remote execution service) can replace the local one
-without touching them. PLAN.md section 5.3.
+without touching them. docs/DESIGN.md section 5.3.
 
 - ``ExecLimits``: what one execution may consume. Each implementation reports which
   limits it can actually enforce through ``Sandbox.capabilities``; a limit that cannot

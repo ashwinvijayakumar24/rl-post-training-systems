@@ -1,7 +1,7 @@
 """A local, process-level sandbox: good enough for research, weaker than a container.
 
 Every call gets a fresh temporary working directory, a clean environment, resource
-limits set in the child before ``exec``, a wall-clock kill of the whole process
+limits (set by ``prlimit``, or in the child before ``exec`` where that is missing), a wall-clock kill of the whole process
 group, and output capped at a byte budget. Concurrency is bounded by a semaphore sized
 to the CPU count, so many concurrent episodes queue instead of oversubscribing cores.
 
@@ -254,13 +254,9 @@ def clean_env(workdir: str, network: bool) -> dict[str, str]:
     return env
 
 
-def _limit_setter(limits: ExecLimits, nproc_cap: int | None):
-    """Build the preexec_fn. Runs in the child after fork, before exec.
-
-    Hard limits are lowered together with soft ones so the untrusted code cannot raise
-    them back. Each limit is guarded: macOS rejects RLIMIT_AS, and a failure here must
-    not stop the child from starting (``capabilities`` already reports the gap).
-    """
+def _limit_plan(limits: ExecLimits, nproc_cap: int | None) -> list[tuple[int, tuple[int, int]]]:
+    """(rlimit, (soft, hard)) pairs. Hard limits are lowered together with soft ones so
+    the untrusted code cannot raise them back."""
     cpu = max(1, int(limits.cpu_s + 0.999))
     plan = [
         (resource.RLIMIT_CPU, (cpu, cpu + 1)),
@@ -271,6 +267,36 @@ def _limit_setter(limits: ExecLimits, nproc_cap: int | None):
     ]
     if nproc_cap is not None:
         plan.append((resource.RLIMIT_NPROC, (nproc_cap, nproc_cap)))
+    return plan
+
+
+_PRLIMIT_FLAGS = {resource.RLIMIT_CPU: "cpu", resource.RLIMIT_AS: "as", resource.RLIMIT_FSIZE: "fsize",
+                  resource.RLIMIT_NOFILE: "nofile", resource.RLIMIT_CORE: "core", resource.RLIMIT_NPROC: "nproc"}
+
+
+def _prlimit_prefix(limits: ExecLimits, nproc_cap: int | None) -> list[str]:
+    """Set the limits with the ``prlimit`` tool as the first link of the exec chain.
+
+    This replaces ``preexec_fn`` on Linux. With a ``preexec_fn`` Python cannot use
+    vfork: it does a full fork(), which copies the parent's page tables, on the event
+    loop's thread. The parent here can be the RL trainer, so the cost per launch grows
+    with the trainer's memory. Limits are clipped to our own hard limits, because
+    ``prlimit`` exits with an error when asked to raise one."""
+    flags = []
+    for res, (soft, hard) in _limit_plan(limits, nproc_cap):
+        have = resource.getrlimit(res)[1]
+        if have != resource.RLIM_INFINITY:
+            soft, hard = min(soft, have), min(hard, have)
+        flags.append(f"--{_PRLIMIT_FLAGS[res]}={soft}:{hard}")
+    return [_PRLIMIT, *flags, "--"]
+
+
+def _limit_setter(limits: ExecLimits, nproc_cap: int | None):
+    """Build the preexec_fn, where ``prlimit`` does not exist (macOS). Runs in the child
+    after fork, before exec. Each limit is guarded: macOS rejects RLIMIT_AS, and a
+    failure here must not stop the child from starting (``capabilities`` reports the gap).
+    """
+    plan = _limit_plan(limits, nproc_cap)
 
     def pre():
         for res, val in plan:
@@ -421,6 +447,11 @@ class LocalSandbox:
         else:
             nproc = self._nproc_cap(limits)
         argv = self._wrap(cmd, workdir, limits)
+        preexec = None
+        if _PRLIMIT:
+            argv = _prlimit_prefix(limits, nproc) + argv
+        else:
+            preexec = _limit_setter(limits, nproc)
         t0 = time.monotonic()
         try:
             proc = await asyncio.create_subprocess_exec(
@@ -431,7 +462,7 @@ class LocalSandbox:
                 cwd=workdir,
                 env=clean_env(workdir, limits.network),
                 start_new_session=True,  # own process group, so we can kill the tree
-                preexec_fn=_limit_setter(limits, nproc),
+                preexec_fn=preexec,
             )
         except (OSError, subprocess.SubprocessError) as e:
             return ExecResult(None, False, "", f"sandbox failed to start: {e}", time.monotonic() - t0)

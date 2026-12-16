@@ -325,6 +325,9 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   public tests, two from base models. D18: a canary counts only if the public tests also
   pass or the grader was fooled. `pts.eval.rescore_code` re-scored the finished runs;
   every checkpoint is now promoted, and the summary reports both canary rates.
-- Open: single-turn runs spend 5-13 s per step in weight sync (multi-turn and M3: 0.1 s).
-  Each control call takes about 2 s; this persisted after the pool fix. Needs a profile
-  of a live single-turn run.
+- 2026-12-15: slow single-turn weight sync (5-13 s per step) explained and fixed. Job
+  17200152 (2x H200, 12 steps before and after on one node): `preexec_fn` in the sandbox
+  forced a full fork of the trainer per launch, blocking the event loop 92 ms (median);
+  launches filled 97% of push time. With `prlimit` instead: launch 3.7 ms, sync
+  9.95 -> 0.10 s, step 23.8 -> 7.8 s. Sandbox suite on Linux with the fix: 39 passed (job
+  17200151). Source: `results/m6/loop_profile/`.

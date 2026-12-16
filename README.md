@@ -29,7 +29,7 @@ random seeds; some use one. See [limits](#limits).
 | Limits on stale samples | Training stayed stable on samples up to 4 updates old. At 8 updates, the run without correction collapsed to 0.2%, and the corrected runs held 48% and 49% (one run each) | [Write-up 4.3](docs/REPORT.md#43-staleness--correction-m3) |
 | GRPO loss from scratch | Loss and gradient equal those of TRL, a standard library, on fixed inputs | [Test](tests/test_pg_loss_vs_trl.py) |
 | Weight transfer to vLLM | Full 3B weights reach the server in 69 ms, checked against a freshly loaded server | [Write-up 4.1](docs/REPORT.md#41-weight-sync-cost-m2) |
-| Multi-turn coding environment | RL raised held-out problems solved from 68% to 78%. Single-turn RL gained just as much, from 64% to 75% | [Write-up 5.3](docs/REPORT.md#53-multi-turn-vs-single-turn-rl-m6) |
+| Multi-turn coding environment | RL raised held-out problems solved from 68% to 78%. Single-turn RL gained about as much, from 64% to 75% | [Write-up 5.3](docs/REPORT.md#53-multi-turn-vs-single-turn-rl-m6) |
 | Sandbox and grader | All 20 hand-written cheats score zero; 17 of them fool a simple grader. 51 gradings per second on 24 CPU cores | [Write-up 5.1](docs/REPORT.md#51-sandbox-m5) |
 | Restart after preemption | Seven code-training runs were interrupted 23 times, and lost 34 steps out of 1,050 | [Build log](docs/BUILD_LOG.md#m6-agentic-code-rl-on-gpu-h200-3b) |
 
@@ -55,7 +55,7 @@ is one run, so treat the collapse as a warning sign, not a precise threshold.
   <img alt="MATH-500 accuracy by sample age. All runs up to 4 versions old score 47.6% to 51.2%. At 8 versions: no correction 0.2%, capped weights 48.4%, masked weights 49.4%." src="docs/figures/staleness_light.svg">
 </picture>
 
-### Coding: retries help, but RL taught both versions the same
+### Coding: retries help, but RL added about the same to both
 
 The multi-turn model may run tests and fix its code before submitting. It finishes 3.3
 points ahead of the single-turn model, but it was already 4.0 points ahead before any RL.

@@ -69,6 +69,10 @@ Model checkpoints and full episode transcripts are too large to commit.
 
 ## Reading older files
 
+- **Commit IDs.** The git history was rewritten on 2026-12-15 to edit commit messages and
+  remove private planning notes. Code, data and results did not change. Raw files keep the
+  commit ID recorded when they ran. Look up its current ID in
+  [COMMIT_MAP.tsv](COMMIT_MAP.tsv); short IDs are the first seven characters.
 - Raw files are never edited, so some cite files by their old names. `PLAN.md` is now
   [docs/DESIGN.md](../docs/DESIGN.md), with the same section numbers.
 - Paths such as `/storage/...` are from the cluster and mean nothing elsewhere.

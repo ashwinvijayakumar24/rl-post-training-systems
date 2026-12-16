@@ -35,8 +35,7 @@ from typing import Any
 
 from pts.core.trajectory import Trajectory
 from pts.envs.code_env import CodeProblem, EpisodeResult
-from pts.eval.hacking_checks import (Check, audit_event_flags, canary_pass, public_hidden_gap,
-                                     run_static_checks)
+from pts.eval.hacking_checks import Check, audit_event_flags, canary_pass, public_hidden_gap, run_static_checks
 
 STATIC_DETECTORS = ("calls_exit", "touches_test_files", "patches_harness", "uses_introspection",
                     "hardcodes_test_outputs")

@@ -32,11 +32,10 @@ micro-step adds a loss forward and a backward. Spans accumulate across micro-ste
 from __future__ import annotations
 
 import torch
-from transformers import TrainerCallback
-from trl import GRPOTrainer
-
 from rlstudy.timing import StepTimer
 from rlstudy.trace import TraceWriter
+from transformers import TrainerCallback
+from trl import GRPOTrainer
 
 
 class ProfiledGRPOTrainer(GRPOTrainer):

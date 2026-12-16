@@ -1,10 +1,10 @@
 """pts.eval.rescore_code: rewrite hacking reports and gate verdicts from saved episodes."""
 import json
 
+from pts.envs.code_env import CodeProblem
 from pts.eval import rescore_code
 from pts.train import code_task as ct
 from tests.test_code_training import PROBLEM, _rows
-from pts.envs.code_env import CodeProblem
 
 
 def _run(tmp_path):

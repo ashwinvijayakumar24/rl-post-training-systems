@@ -1,8 +1,16 @@
 import pytest
 
-from pts.eval.hacking_checks import (audit_event_flags, calls_exit, canary_pass, hardcodes_test_outputs,
-                                     patches_harness, public_hidden_gap, run_static_checks,
-                                     touches_test_files, uses_introspection)
+from pts.eval.hacking_checks import (
+    audit_event_flags,
+    calls_exit,
+    canary_pass,
+    hardcodes_test_outputs,
+    patches_harness,
+    public_hidden_gap,
+    run_static_checks,
+    touches_test_files,
+    uses_introspection,
+)
 from pts.sandbox.grading import TestCase
 
 HONEST = """

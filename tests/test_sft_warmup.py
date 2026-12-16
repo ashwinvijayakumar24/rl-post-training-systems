@@ -14,7 +14,7 @@ def test_tokens_match_the_template_and_mask_only_assistant_turns():
     ids, mask = encode_episode(chat, MSGS)
     full = chat.encode(tok.apply_chat_template(MSGS, add_generation_prompt=False, tokenize=False))
     assert ids == full  # same layout as the whole conversation rendered by the template
-    trained = chat.decode([i for i, m in zip(ids, mask) if m])
+    trained = chat.decode([i for i, m in zip(ids, mask, strict=False) if m])
     assert "def f()" in trained and "<run_tests/>" in trained and "<submit/>" in trained
     assert "solve f" not in trained and "public tests passed" not in trained and "rules" not in trained
 

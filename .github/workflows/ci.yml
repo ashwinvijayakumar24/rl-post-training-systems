@@ -1,0 +1,40 @@
+name: CI
+
+# CPU only. GPU training runs and the sandbox stress tests (fork and memory bombs,
+# `make test-all`) run on a cluster, not here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff==0.17.7"
+      - run: make lint
+
+  test-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install (CPU torch)
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.13.0
+          pip install -e ".[train,analysis,dev]"
+      - name: CPU tests
+        run: make test
+      - name: README charts and claims ledger match results/
+        run: |
+          make figures claims
+          git diff --exit-code docs/
+      - name: No-GPU demo
+        run: make demo

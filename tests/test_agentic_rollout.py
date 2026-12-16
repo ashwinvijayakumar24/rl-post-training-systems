@@ -59,7 +59,7 @@ async def episode(tok, sb, replies, **kw):
 def segments_of(t: Trajectory):
     """Split the completion into maximal runs of equal mask: [(mask, ids, logprobs)]."""
     out = []
-    for m, grp in itertools.groupby(zip(t.loss_mask, t.completion_ids, t.behavior_logprobs), key=lambda x: x[0]):
+    for m, grp in itertools.groupby(zip(t.loss_mask, t.completion_ids, t.behavior_logprobs, strict=False), key=lambda x: x[0]):
         g = list(grp)
         out.append((m, [x[1] for x in g], [x[2] for x in g]))
     return out
@@ -103,7 +103,7 @@ async def test_sequence_is_prompt_plus_segments_with_each_request_prefix(tok, sb
     assert [r["n_prompt"] for r in eng.requests] == model_starts
     assert pos == len(full)
     # model segments carry the stop tag AND the overshoot character past it
-    for (m, ids, _), tag in zip([s for s in segs if s[0] == 1], [RUN_TAG, RUN_TAG, SUBMIT_TAG], strict=True):
+    for (_m, ids, _), tag in zip([s for s in segs if s[0] == 1], [RUN_TAG, RUN_TAG, SUBMIT_TAG], strict=True):
         assert tok.decode(ids).endswith(tag + "\n")
     # every request asked vLLM to stop at the action tags, with a fresh seed per turn
     assert all(r["stop"] == [RUN_TAG, SUBMIT_TAG] for r in eng.requests)

@@ -347,7 +347,7 @@ def plot(arms: dict, summaries: dict, a2: str | None, root: Path) -> None:
     with_h = [(a, s["staleness_hist"]) for a, s in summaries.items() if s["staleness_hist"]]
     if with_h:
         fig, axes = plt.subplots(1, len(with_h), figsize=(2.4 * len(with_h), 2.4), squeeze=False, sharey=True)
-        for ax, (a, h) in zip(axes[0], with_h):
+        for ax, (a, h) in zip(axes[0], with_h, strict=False):
             tot = sum(h.values())
             col = ar.A2_COLOR if a == a2 else ar.CORRECTION_COLORS.get(summaries[a]["config"]["correction"], ar.COLORS[6])
             ax.bar(list(h), [v / tot for v in h.values()], color=col, width=0.8)

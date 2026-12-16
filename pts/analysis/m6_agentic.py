@@ -133,7 +133,7 @@ def analyze(root: str | Path, n_boot: int = 10000, seed: int = 0) -> dict:
         if not rs:
             continue
         def col(split, key):
-            return [r["final"]["metrics"]["splits"].get(split, {}).get(key) for r in rs]
+            return [r["final"]["metrics"]["splits"].get(split, {}).get(key) for r in rs]  # noqa: B023 (called within this iteration)
         gs = [r["final"]["metrics"].get("vs_base", {}).get("eval_id", {}).get("gain_split") for r in rs]
         gs = [g for g in gs if g]
         res["arms"][arm] = {

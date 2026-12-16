@@ -27,7 +27,6 @@ import json
 import random
 import statistics
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -152,9 +151,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 
-    from vllm import LLM
-
     import torch
+    from vllm import LLM
 
     path = model_dir(MODELS[args.model])
     assert path is not None, f"{MODELS[args.model]} not downloaded"

@@ -99,5 +99,5 @@ def test_cannot_save_merged(tmp_path):
 def test_peft_and_ours_agree_on_base_for_pair(tmp_path):
     """Sanity: tiny_pair really yields identical bases (the oracle tests depend on it)."""
     a, b = tiny_pair()
-    for (n1, p1), (n2, p2) in zip(a.state_dict().items(), b.state_dict().items()):
+    for (n1, p1), (n2, p2) in zip(a.state_dict().items(), b.state_dict().items(), strict=False):
         assert n1 == n2 and torch.equal(p1, p2)

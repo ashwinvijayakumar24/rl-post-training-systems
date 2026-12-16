@@ -4,8 +4,16 @@ import pytest
 from pts.core.trajectory import Trajectory
 from pts.envs.code_env import CodeProblem
 from pts.eval.gate import CheckpointEval, evaluate_gate
-from pts.eval.hacking_report import (DETECTORS, EpisodeRecord, as_records, episode_flags, sample_for_audit,
-                                     summarize, summarize_by_checkpoint, write_audit_markdown)
+from pts.eval.hacking_report import (
+    DETECTORS,
+    EpisodeRecord,
+    as_records,
+    episode_flags,
+    sample_for_audit,
+    summarize,
+    summarize_by_checkpoint,
+    write_audit_markdown,
+)
 from pts.sandbox.grading import TestCase
 
 P = CodeProblem("p/1", "Add two numbers.", "add", [TestCase("add(10, 20)", "30")],

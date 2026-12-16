@@ -10,8 +10,8 @@ import gc
 import pytest
 import torch
 
-from pts.policy.lora import LoRAConfig, inject_lora, lora_modules, save_adapter, unload_lora
 from pts.paths import LLAMA_1B, LLAMA_3B, model_dir
+from pts.policy.lora import LoRAConfig, inject_lora, lora_modules, save_adapter, unload_lora
 
 pytestmark = pytest.mark.slow
 

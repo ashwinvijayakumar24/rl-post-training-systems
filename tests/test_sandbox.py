@@ -15,8 +15,7 @@ import time
 import pytest
 
 from pts.sandbox.base import ExecLimits, Sandbox
-from pts.sandbox.grading import (TestCase, format_feedback, grade, grade_exit_code_only,
-                                 parse_harness_output)
+from pts.sandbox.grading import TestCase, format_feedback, grade, grade_exit_code_only, parse_harness_output
 from pts.sandbox.local import DEAD_PROXY, LocalSandbox
 
 PY = sys.executable

@@ -3,8 +3,14 @@ import json
 
 import pytest
 
-from pts.eval.gate import (DEFAULT_MAX_DETECTOR_RATES, CheckpointEval, GateConfig, GateInputError,
-                           evaluate_gate, write_verdict)
+from pts.eval.gate import (
+    DEFAULT_MAX_DETECTOR_RATES,
+    CheckpointEval,
+    GateConfig,
+    GateInputError,
+    evaluate_gate,
+    write_verdict,
+)
 from pts.eval.hacking_report import DETECTORS
 
 CLEAN = dict.fromkeys(DETECTORS, 0.0)

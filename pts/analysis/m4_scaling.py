@@ -223,7 +223,7 @@ def plot(out: dict, root: Path) -> None:
               ("generated tokens/s", lambda s: s["metrics"]["tokens_per_s"]["mean"]),
               ("median sync s per step", lambda s: s["metrics"]["sync_s_median"]["mean"])]
     fig, axes = plt.subplots(1, len(panels), figsize=(4 * len(panels), 0.45 * len(arms) + 1.6), squeeze=False)
-    for ax, (title, fn) in zip(axes[0], panels):
+    for ax, (title, fn) in zip(axes[0], panels, strict=False):
         vals = [fn(S[a]) for a in arms]
         cols = [ar.COLORS[0] if S[a]["config"]["n_gpus"] <= 2 else ar.COLORS[1] for a in arms]
         ax.barh(range(len(arms)), vals, color=cols, height=0.7)

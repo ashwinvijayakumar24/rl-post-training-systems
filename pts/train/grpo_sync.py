@@ -32,8 +32,8 @@ from pts.data import load_split
 from pts.envs.registry import get_task
 from pts.obs.timing import StepTimer, device_sync_fn
 from pts.obs.trace import TraceWriter
-from pts.train import resume as rs
 from pts.paths import LLAMA_1B, LLAMA_3B, model_dir
+from pts.train import resume as rs
 from pts.train.grpo_step import StepConfig, grpo_step
 from pts.train.pg_loss import LossConfig
 

@@ -21,13 +21,14 @@ def _traj(passed: bool, valid: bool):
 
 @pytest.fixture
 def fake_stack(monkeypatch):
+    import transformers
+
     import pts.data as data
     import pts.rollout.http_engine as he
     import pts.rollout.server as server
     import pts.sandbox.local as local
     import pts.train.code_task as ct
     import pts.train.grpo_sync as gs
-    import transformers
 
     state = {"server_alive": True}
 

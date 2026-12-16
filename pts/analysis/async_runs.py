@@ -59,7 +59,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pts.eval.bootstrap import paired_diff_ci, bootstrap_ci
+from pts.eval.bootstrap import bootstrap_ci, paired_diff_ci
 
 REWARD_WINDOW = 10
 TARGET_FRAC = 0.9
@@ -430,7 +430,7 @@ def _ms(xs) -> dict | None:
 
 def arm_summary(runs: list[Run], target_acc: float | None, target_reward: float | None) -> dict:
     per = [run_metrics(r) for r in runs]
-    for r, m in zip(runs, per):
+    for r, m in zip(runs, per, strict=False):
         if target_acc is not None:
             m["ttt_acc"] = time_to_target_acc(r, target_acc)
         if target_reward is not None:

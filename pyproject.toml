@@ -2,8 +2,10 @@
 name = "pts"
 version = "0.1.0"
 description = "RL post-training systems: async GRPO rollouts with LoRA weight sync, and agentic code RL"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.12"
-dependencies = ["numpy>=1.26", "pyyaml>=6.0"]
+dependencies = ["numpy>=1.26", "pyyaml>=6.0", "aiohttp>=3.9", "math-verify==0.9.0"]
 
 [project.optional-dependencies]
 # On PACE, torch and vllm come from the cu129 wheels in the `grpo` env (docs/DECISIONS.md).
@@ -17,7 +19,7 @@ train = [
     "trl==1.14.2",
 ]
 analysis = ["matplotlib>=3.8"]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff==0.17.7"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -25,6 +27,17 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["pts*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
+ignore = ["E731"]  # short named lambdas are fine here
+
+[tool.ruff.lint.per-file-ignores]
+"pts/bench/m0_pilot.py" = ["F821"]  # ruff misreads a closure over `model`, which is deleted after its last call
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

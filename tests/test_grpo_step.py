@@ -7,7 +7,7 @@ import torch
 from pts.core.trajectory import Trajectory
 from pts.train.batching import pack, token_logps
 from pts.train.grpo_step import StepConfig, grpo_step
-from pts.train.pg_loss import LossConfig, pg_loss
+from pts.train.pg_loss import LossConfig
 from tests._lora_util import tiny_llama
 
 
@@ -62,7 +62,7 @@ def test_accumulated_gradient_equals_full_batch_gradient(loss_type):
     out = grpo_step(m_big, opt_big, trajs, lcfg, StepConfig(group_size=4, micro_tokens=10_000, max_grad_norm=1e9),
                     device="cpu")
     assert out["n_micro"] == 1
-    for a, b in zip(m_small.parameters(), m_big.parameters()):
+    for a, b in zip(m_small.parameters(), m_big.parameters(), strict=False):
         assert torch.allclose(a, b, atol=1e-6)
     assert abs(out["sampler_kl_est"]) < 1e-5  # behavior logprobs came from the same model
 
@@ -105,5 +105,5 @@ def test_chunked_logps_match_reference_value_and_grad(temperature):
     b = token_logps_reference(model, ids, mask, temperature)
     (b * w).sum().backward()
     assert torch.allclose(a, b, atol=1e-5)
-    for x, y in zip(ga, (p.grad for p in model.parameters())):
+    for x, y in zip(ga, (p.grad for p in model.parameters()), strict=False):
         assert torch.allclose(x, y, atol=1e-5)

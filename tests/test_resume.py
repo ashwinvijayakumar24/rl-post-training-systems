@@ -258,7 +258,7 @@ def test_lora_style_checkpoint_saves_only_trainable_params(tmp_path):
     opt2 = torch.optim.AdamW([p for p in m2.parameters() if p.requires_grad], lr=1e-2)
     sched2 = grpo_sync.make_lr_schedule(opt2, "linear", 10)
     rs.load_state(tmp_path / "r", m2, opt2, sched2)
-    for (n, a), (_, b) in zip(model.named_parameters(), m2.named_parameters()):
+    for (n, a), (_, b) in zip(model.named_parameters(), m2.named_parameters(), strict=False):
         if a.dim() == 2:  # norms start at 1 in both models; compare the weight matrices
             assert torch.equal(a, b) == ("layers.0.mlp" in n), n
     assert opt2.param_groups[0]["lr"] == opt.param_groups[0]["lr"]

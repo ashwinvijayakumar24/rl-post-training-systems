@@ -72,12 +72,11 @@ from pts.rollout.buffer import TrajectoryQueue
 from pts.rollout.controller import Controller, ControllerConfig
 from pts.rollout.http_engine import HTTPEngine
 from pts.rollout.server import start_server, stop_server, wait_ready
-from pts.train.grpo_sync import make_lr_schedule
-from pts.train.grpo_step import StepConfig, grpo_step
-from pts.train.grpo_sync import resolve_model
-from pts.train.pg_loss import LossConfig
 from pts.train import resume as rs
 from pts.train.code_task import AGENTIC_DEFAULTS, CODE_EVAL_DEFAULTS, SANDBOX_DEFAULTS
+from pts.train.grpo_step import StepConfig, grpo_step
+from pts.train.grpo_sync import make_lr_schedule, resolve_model
+from pts.train.pg_loss import LossConfig
 
 DEFAULTS: dict = {
     "model": "1b",
@@ -120,7 +119,7 @@ def free_port() -> int:
 def prompt_stream(rows: list[dict], seed: int):
     """Endless shuffled passes over the training prompts (a new shuffle every epoch)."""
     rng = random.Random(seed)
-    for epoch in itertools.count():
+    for _epoch in itertools.count():
         order = list(range(len(rows)))
         rng.shuffle(order)
         for i in order:
@@ -457,7 +456,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                 for grp in groups:
                     trained_pos.add(stream.yielded[grp[0].info["admit_index"] - base_idx])
                 trajs = [t for grp in groups for t in grp]
-                metrics = await loop.run_in_executor(None, lambda: grpo_step(model, opt, trajs, loss_cfg, step_cfg,
+                metrics = await loop.run_in_executor(None, lambda: grpo_step(model, opt, trajs, loss_cfg, step_cfg,  # noqa: B023
                                                                                pad_id=pad_id))
                 metrics["lr"] = opt.param_groups[0]["lr"]
                 metrics["gpus"] = telemetry.sample()  # clocks/thermals: a throttled node shows up here

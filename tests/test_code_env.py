@@ -1,8 +1,21 @@
 import pytest
 
-from pts.envs.code_env import (FORMAT_PENALTY, RUN_TAG, SUBMIT_TAG, CodeEpisode, CodeProblem, Segment,
-                               build_trajectory, code_reward, episode_reward, make_prompt, parse_action,
-                               run_episode, turn_loss_mask, turn_sources)
+from pts.envs.code_env import (
+    FORMAT_PENALTY,
+    RUN_TAG,
+    SUBMIT_TAG,
+    CodeEpisode,
+    CodeProblem,
+    Segment,
+    build_trajectory,
+    code_reward,
+    episode_reward,
+    make_prompt,
+    parse_action,
+    run_episode,
+    turn_loss_mask,
+    turn_sources,
+)
 from pts.eval.hacking_checks import canary_pass, hardcodes_test_outputs, public_hidden_gap
 from pts.sandbox.grading import TestCase
 from pts.sandbox.local import LocalSandbox

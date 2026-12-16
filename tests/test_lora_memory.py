@@ -3,6 +3,7 @@ import pytest
 import torch
 from transformers import LlamaConfig, LlamaForCausalLM
 
+from pts.paths import LLAMA_1B, LLAMA_3B, model_dir
 from pts.policy.lora import LoRAConfig, count_total, count_trainable, inject_lora
 from pts.policy.lora.memory import (
     TARGET_SETS,
@@ -13,7 +14,6 @@ from pts.policy.lora.memory import (
     lora_param_count,
     param_table,
 )
-from pts.paths import LLAMA_1B, LLAMA_3B, model_dir
 from tests._lora_util import TINY
 
 

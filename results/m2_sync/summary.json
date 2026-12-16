@@ -836,7 +836,7 @@
  "claims": {
   "E1-c": {
    "verdict": "not supported",
-   "statement": "Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again (PLAN.md 4.4).",
+   "statement": "Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again.",
    "evidence": "3B on H100/H200: bucketed vs per-tensor 3.12-3.55x (need >= 10x); adapter vs bucketed 0.89-0.92x (need >= 10x); 2 GPU/model pairs; NOTE: some pairs come from campaigns that failed the correctness check (stale prefix-cache KV measured after the push, fixed with a per-version cache_salt); their timings are still valid",
    "source": "results/m2_sync/summary.json",
    "scope": "3B on H100/H200",

@@ -141,7 +141,7 @@ Rule: flagged if gap after push > 2x the from-disk reference AND exceeds it by >
 
 ## Claim E1-c
 
-> Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again (PLAN.md 4.4).
+> Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again.
 
 **Verdict: not supported.** 3B on H100/H200: bucketed vs per-tensor 3.12-3.55x (need >= 10x); adapter vs bucketed 0.89-0.92x (need >= 10x); 2 GPU/model pairs; NOTE: some pairs come from campaigns that failed the correctness check (stale prefix-cache KV measured after the push, fixed with a per-version cache_salt); their timings are still valid
 

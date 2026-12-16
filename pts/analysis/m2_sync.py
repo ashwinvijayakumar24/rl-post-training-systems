@@ -27,17 +27,17 @@ every from-disk reference committed so far lies in 0.006-0.013 (6 GPU/model pair
 fresh-server and adapter-base gaps together), so two honest measurements of the same
 weights differ by up to ~2x just from which 4 x 64 tokens were sampled; the adapter's
 after-push vs base gaps (same server, both correct) differ by at most 1.5x. The tied
-LM-head bug (PROGRESS.md, 2026-12-13) produced 5.1-8.3x the reference (0.039-0.084 vs
+LM-head bug (docs/BUILD_LOG.md, 2026-12-13) produced 5.1-8.3x the reference (0.039-0.084 vs
 0.007-0.013). A 2x ratio sits between the two, and the absolute floor of 0.005 stops a
 tiny reference (e.g. 0.002) from flagging harmless noise. A second check, "push landed",
 requires the post-push gap to be under half the pre-push gap; failing it means the
 server did not take the weights at all.
 
-Claim E1-c (PLAN.md 4.4): bucketed sync cuts full-weight sync time by >= 10x vs
+Claim E1-c (docs/DESIGN.md 4.4): bucketed sync cuts full-weight sync time by >= 10x vs
 per-tensor, and adapter-only sync is >= 10x cheaper again. Per-tensor = this repo's
 ``unpacked`` NCCL push (one broadcast per tensor); bucketed = the fastest ``packed_*``
 buffer size; adapter = ``adapter_r16``. Judged per GPU/model; the headline verdict uses
-the headline configuration (3B on H100/H200, DECISIONS.md D8/D9) and needs every such
+the headline configuration (3B on H100/H200, docs/DECISIONS.md D8/D9) and needs every such
 pair to pass both ratios. The GRPO study's 0.18 s (TRL colocated, 338 per-tensor
 ``load_weights`` calls, Qwen2.5-1.5B on one H100) is reported for context only: it is a
 different system (colocated, no NCCL), model and code path, so it is not the baseline.
@@ -60,7 +60,7 @@ HEADLINE_GPUS = ("h100", "h200")
 OLD_REPO_PER_TENSOR = {"total_s": 0.18, "calls": 338, "label": "GRPO study (different system): TRL colocated, "
                        "338 per-tensor load_weights calls, Qwen2.5-1.5B, 1x H100"}
 E1C_STATEMENT = ("Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x "
-                 "cheaper again (PLAN.md 4.4).")
+                 "cheaper again.")
 
 
 def meets(x: float, threshold: float) -> bool:

@@ -70,7 +70,7 @@ The trainer records only the first token's policy version, so the share of token
 
 ### E1-c
 
-> Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again (PLAN.md 4.4).
+> Bucketed sync cuts full-weight sync time by >= 10x vs per-tensor; adapter-only sync is >= 10x cheaper again.
 
 **Verdict: not supported.**
 

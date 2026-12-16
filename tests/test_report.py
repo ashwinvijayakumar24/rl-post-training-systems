@@ -27,5 +27,13 @@ def test_collect_and_flatten(tmp_path):
     assert "Earned 2, not earned 1, partial 1, pending 1" in text
 
 
+def test_claim_repeated_by_a_later_milestone_is_listed_once(tmp_path):
+    claim = {"E1-c": {"verdict": "not supported", "evidence": "3.0x", "source": "m2/summary.json"}}
+    _s(tmp_path / "m2_sync" / "summary.json", claim)
+    _s(tmp_path / "m4" / "h200" / "summary.json", claim)
+    rows = report.collect(tmp_path)
+    assert [r["milestone"] for r in rows] == ["m2_sync"]
+
+
 def test_missing_results_dir(tmp_path):
     assert report.collect(tmp_path / "nope") == []

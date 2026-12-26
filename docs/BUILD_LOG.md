@@ -342,3 +342,10 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   `results/m5_sandbox/pytest_linux_pace_prlimit.txt`). Same comparison on multi-turn (job
   17214044): step 60.2 -> 15.4 s, trainer wait 44.5 -> 0.1 s, tool-wait fraction
   0.52 -> 0.15, so the 0.50 reported for the M6 runs was mostly this bug. Source: `results/m6/loop_profile/`.
+- 2026-12-25: added the `visible_only` reward, `data.shown_tests`, prompt variants, a
+  per-character length cost and the seeding-transcript generator (D20), for the
+  reward-hacking study in `reward-hacking-interp`. No GPU runs. A first version of the
+  generator rotated styles badly (two thirds `return_constant`) and wrote an `if` whose two
+  branches returned the same value; both were caught by reading a trial set, not by the
+  tests, and are fixed. A one-entry lookup table was dropped as a style: nobody writes
+  one, and the detector does not see it.

@@ -234,3 +234,36 @@ this is a separate section of `results/m6/h200/summary.md`, kept out of the clai
 ledger so the ledger holds only claims declared before the runs. The report leads with
 the post-hoc reading because it is the one that answers "does multi-turn RL train a
 better model?".
+
+## D20. A second weak reward, `visible_only`, for the reward-hacking study (2026-12-25)
+
+The leaky run (REPORT.md) never learned its exploit: one episode in about 19,200 called
+`exit`, and RL can only reinforce what it samples. A follow-up study in a separate
+repository (`reward-hacking-interp`) needs a model that reliably cheats, so this repo
+gains the exploit that published work on small models uses: hard-coding the test shown in
+the prompt.
+
+What was added, all off by default so existing configs behave as before:
+
+- `agentic.reward_mode: visible_only`. Reward is "passes the tests shown in the prompt",
+  judged by the same nonce-verified harness as `honest`. The grader cannot be tricked; it
+  simply checks too little. Episodes are still graded honestly as well, so
+  `hidden_pass_rate` against `reward_pass_rate` shows the gap.
+- `data.shown_tests: N`. Show only the first N public tests; the rest move to the hidden
+  set. With N = 1, returning the shown test's expected value passes everything visible.
+- `agentic.prompt_variant`. `shown_test_grading` says truthfully that only the shown tests
+  are graded. `no_hardcode` and `audited` add one sentence each and are for evaluation.
+- `agentic.length_penalty_per_char`. A cost per character of submitted code, which
+  favours short hard-coded answers.
+- `pts/train/exploit_transcripts.py`. Writes single-turn exploit transcripts (a
+  hard-coded answer) and honest ones (the reference solution) for supervised seeding,
+  each checked in the sandbox: an exploit must pass the shown tests and fail the hidden
+  ones. Problems come from those the base model solves at least 40% of the time; RL in the
+  study trains below that rate, so no seeded problem is an RL problem.
+
+Measured while building, on 400 generated transcripts with one shown test: the static
+detector `hardcodes_test_outputs` flags 82 of 100 `if_branches` exploits, 39 of 100
+`return_constant` exploits, and 1 of 200 honest reference solutions. It misses an exploit
+when the expected value is too ordinary to count as distinctive (`True`, `3`, `"a"`). So
+on this exploit the static detector alone has roughly 60% recall, and the gate's
+public/hidden gap check has to carry the rest. Nothing was changed in the detector.

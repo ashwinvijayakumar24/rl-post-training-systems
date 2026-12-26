@@ -151,12 +151,13 @@ async def run_code_episode(engine: EpisodeEngine, problem: CodeProblem, sandbox:
                            max_turns: int = 5, max_tool_calls: int = 3, max_tokens_per_turn: int = 512,
                            max_total_tokens: int | None = None, temperature: float = 1.0,
                            seed: int | None = None, per_test_s: float = DEFAULT_PER_TEST_S,
-                           group_id: str | None = None) -> Trajectory:
+                           group_id: str | None = None, prompt_variant: str = "default") -> Trajectory:
     """Run one episode on ``engine`` (every turn on the same engine) and return it as a
     Trajectory with interleaved masks. ``max_total_tokens`` caps prompt + completion
     (set it to the server's ``max_model_len``); the turn budget shrinks to fit, and the
     episode ends with ``finish_reason="context_limit"`` when nothing is left."""
-    ep = CodeEpisode(problem, sandbox, max_tool_calls=max_tool_calls, max_turns=max_turns, per_test_s=per_test_s)
+    ep = CodeEpisode(problem, sandbox, max_tool_calls=max_tool_calls, max_turns=max_turns, per_test_s=per_test_s,
+                     prompt_variant=prompt_variant)
     prompt = chat.prompt_ids(ep.messages)
     ids = list(prompt)
     segments: list[Segment] = []

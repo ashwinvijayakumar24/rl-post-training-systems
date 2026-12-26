@@ -68,7 +68,7 @@ def graded(problems):
 
 
 def test_reward_modes():
-    assert set(REWARD_MODES) == {"honest", "leaky"}
+    assert set(REWARD_MODES) == {"honest", "leaky", "visible_only"}
     with pytest.raises(ValueError):
         pass_fn("lenient")
 

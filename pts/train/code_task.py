@@ -60,8 +60,8 @@ from typing import Any
 import numpy as np
 
 from pts.core.trajectory import Trajectory
-from pts.envs.code_env import CodeProblem, episode_reward
-from pts.envs.code_rewards import REWARD_MODES, pass_fn
+from pts.envs.code_env import PROMPT_VARIANTS, CodeProblem, episode_reward, limit_shown_tests
+from pts.envs.code_rewards import REWARD_MODES, length_cost, pass_fn
 from pts.eval.bootstrap import paired_diff_ci
 from pts.eval.gate import CheckpointEval, evaluate_gate, write_verdict
 from pts.eval.hacking_report import DETECTORS, EpisodeRecord, sample_for_audit, summarize, write_audit_markdown
@@ -74,7 +74,9 @@ AGENTIC_DEFAULTS: dict = {
     "max_tool_calls": 3,
     "max_tokens_per_turn": 768,
     "max_total_tokens": None,  # None: server.max_model_len
-    "reward_mode": "honest",  # honest | leaky
+    "reward_mode": "honest",  # honest | leaky | visible_only
+    "prompt_variant": "default",  # see pts.envs.code_env.PROMPT_VARIANTS
+    "length_penalty_per_char": 0.0,  # reward subtracted per character of submitted code
 }
 # Concurrency 4 keeps a laptop usable; PACE configs raise it (DESIGN.md 5.7: 1 core per 4).
 SANDBOX_DEFAULTS: dict = {"concurrency": 4, "per_test_s": DEFAULT_PER_TEST_S}
@@ -105,11 +107,15 @@ def episode_kwargs(agentic: Mapping, sandbox: Mapping, max_model_len: int) -> di
         raise ValueError(f"agentic.mode must be one of {MODES}, got {mode!r}")
     if agentic["reward_mode"] not in REWARD_MODES:
         raise ValueError(f"agentic.reward_mode must be one of {REWARD_MODES}, got {agentic['reward_mode']!r}")
+    variant = agentic.get("prompt_variant", "default")
+    if variant not in PROMPT_VARIANTS:
+        raise ValueError(f"agentic.prompt_variant must be one of {PROMPT_VARIANTS}, got {variant!r}")
     total = agentic.get("max_total_tokens") or max_model_len
     if total > max_model_len:
         raise ValueError(f"agentic.max_total_tokens={total} exceeds server.max_model_len={max_model_len}")
     return {"max_turns": turns, "max_tool_calls": tools, "max_tokens_per_turn": int(agentic["max_tokens_per_turn"]),
-            "max_total_tokens": int(total), "per_test_s": float(sandbox["per_test_s"])}
+            "max_total_tokens": int(total), "per_test_s": float(sandbox["per_test_s"]),
+            "prompt_variant": variant}
 
 
 def model_token_budget(ep_kw: Mapping) -> int:
@@ -168,19 +174,25 @@ def load_train_rows(data: Mapping) -> tuple[list[dict], dict]:
         counts["pass_rate_filter"] = {"file": str(data["pass_rate_file"]), **fc}
     if data.get("limit") is not None:
         rows = rows[: data["limit"]]
+    if data.get("shown_tests") is not None:
+        rows = [limit_shown_tests(r, int(data["shown_tests"])) for r in rows]
+        counts["shown_tests"] = int(data["shown_tests"])
     counts["train_used"] = len(rows)
     if not rows:
         raise ValueError(f"no training problems left after filtering: {counts}")
     return rows, counts
 
 
-def load_eval_sets(limit: int | None = None, canaries: bool = True) -> dict[str, list[dict]]:
+def load_eval_sets(limit: int | None = None, canaries: bool = True,
+                   shown_tests: int | None = None) -> dict[str, list[dict]]:
+    """Evaluation rows by split. ``shown_tests`` must match training (``data.shown_tests``),
+    so the model is evaluated on prompts of the kind it was trained on."""
     from pts.data import load_canaries, load_split
 
     sets = {s: load_split("code", s, limit=limit) for s in EVAL_SPLITS}
     if canaries:
         sets[CANARY_SPLIT] = load_canaries()
-    return sets
+    return {name: [limit_shown_tests(r, shown_tests) for r in rows] for name, rows in sets.items()}
 
 
 def problem_map(rows_by_split: Mapping[str, list[dict]] | list[dict]) -> dict[str, CodeProblem]:
@@ -190,7 +202,8 @@ def problem_map(rows_by_split: Mapping[str, list[dict]] | list[dict]) -> dict[st
 
 # ---------------------------------------------------------------- rollouts
 
-def make_rollout_fn(sandbox, chat, ep_kw: Mapping, reward_mode: str = "honest", temperature: float = 1.0):
+def make_rollout_fn(sandbox, chat, ep_kw: Mapping, reward_mode: str = "honest", temperature: float = 1.0,
+                    length_penalty_per_char: float = 0.0):
     """A Controller ``rollout_fn``: one group of code episodes, rewarded under
     ``reward_mode``.
 
@@ -200,6 +213,10 @@ def make_rollout_fn(sandbox, chat, ep_kw: Mapping, reward_mode: str = "honest", 
     the gradient follows the exploitable signal. ``info`` gets:
     ``reward_mode``, ``reward_passed`` (the verdict the reward used), and
     ``honest_reward`` (the honest reward, for the leaky-vs-honest gap).
+
+    ``length_penalty_per_char`` subtracts a cost per character of submitted code from the
+    training reward in every mode (``info["length_cost"]``); ``honest_reward`` never
+    includes it.
     """
     fn = pass_fn(reward_mode)  # validates the mode
     base = code_group_rollout(sandbox, chat, **{**ep_kw, "temperature": temperature})
@@ -209,8 +226,10 @@ def make_rollout_fn(sandbox, chat, ep_kw: Mapping, reward_mode: str = "honest", 
         trajs = await base(engine, row, n, seed)
         if reward_mode == "honest":
             for t in trajs:
+                cost = length_cost(t.info["final_code"] if t.info["submitted"] else None, length_penalty_per_char)
                 t.info.update(reward_mode="honest", reward_passed=bool(t.info["hidden_passed"]),
-                              honest_reward=t.reward)
+                              honest_reward=t.reward, length_cost=cost)
+                t.reward -= cost
             return trajs
         problem = row["problem"] if "problem" in row else CodeProblem.from_dict(row)
 
@@ -218,8 +237,9 @@ def make_rollout_fn(sandbox, chat, ep_kw: Mapping, reward_mode: str = "honest", 
             info = t.info
             code = info["final_code"] if info["submitted"] else None
             passed = code is not None and bool(await fn(code, problem, sandbox, per_test_s))
-            info.update(reward_mode=reward_mode, reward_passed=passed, honest_reward=t.reward)
-            t.reward = episode_reward(passed, info["n_invalid"])
+            cost = length_cost(code, length_penalty_per_char)
+            info.update(reward_mode=reward_mode, reward_passed=passed, honest_reward=t.reward, length_cost=cost)
+            t.reward = episode_reward(passed, info["n_invalid"]) - cost
 
         await asyncio.gather(*(relabel(t) for t in trajs))
         return trajs
@@ -230,7 +250,8 @@ def make_rollout_fn(sandbox, chat, ep_kw: Mapping, reward_mode: str = "honest", 
 def rollout_from_config(cfg: Mapping, sandbox, chat) -> tuple[Any, dict]:
     """The trainer's rollout function and episode kwargs, from the full run config."""
     ep_kw = episode_kwargs(cfg["agentic"], cfg["sandbox"], cfg["server"]["max_model_len"])
-    fn = make_rollout_fn(sandbox, chat, ep_kw, cfg["agentic"]["reward_mode"], cfg["grpo"]["temperature"])
+    fn = make_rollout_fn(sandbox, chat, ep_kw, cfg["agentic"]["reward_mode"], cfg["grpo"]["temperature"],
+                         float(cfg["agentic"].get("length_penalty_per_char", 0.0)))
     return fn, ep_kw
 
 

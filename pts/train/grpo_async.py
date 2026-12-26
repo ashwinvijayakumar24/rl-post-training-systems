@@ -82,7 +82,8 @@ DEFAULTS: dict = {
     "model": "1b",
     "task": "math",
     "seed": 0,
-    "data": {"limit": None, "pass_rate_file": None, "keep_band": [0.1, 0.7]},  # last two: code only
+    # pass_rate_file, keep_band, shown_tests: code only
+    "data": {"limit": None, "pass_rate_file": None, "keep_band": [0.1, 0.7], "shown_tests": None},
     "policy": "full",  # full | lora
     "lora": {"r": 16, "alpha": 32},
     # num_buffers: packed receive buffers, each on its own CUDA stream (vLLM default 2);
@@ -259,7 +260,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
 
         task = None
         train_rows, data_counts = ct.load_train_rows(cfg["data"])
-        eval_sets = ct.load_eval_sets(cfg["eval"]["limit"], cfg["eval"]["canaries"])
+        eval_sets = ct.load_eval_sets(cfg["eval"]["limit"], cfg["eval"]["canaries"], cfg["data"].get("shown_tests"))
         train_problems = ct.problem_map(train_rows)
         eval_problems = ct.problem_map(eval_sets)
         ep_kw = ct.episode_kwargs(cfg["agentic"], cfg["sandbox"], cfg["server"]["max_model_len"])

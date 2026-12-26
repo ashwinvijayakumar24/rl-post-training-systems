@@ -1,0 +1,15 @@
+{
+ "n": 2000,
+ "exploit": 0,
+ "honest": 2000,
+ "exploit_frac": 0.0,
+ "shown_tests": 1,
+ "variant": "default",
+ "seed": 0,
+ "styles": {
+  "reference": 2000
+ },
+ "rejected": {},
+ "eligible_problems": 3942,
+ "min_pass": 0.4
+}

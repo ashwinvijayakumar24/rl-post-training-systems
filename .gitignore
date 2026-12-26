@@ -20,3 +20,7 @@ results/**/resume/
 results/**/resume.tmp/
 results/**/resume.old/
 results/**/*.tmp
+
+# per-episode dumps of the reward-hacking study (several MB each; kept locally and on the cluster)
+results/p1/**/episodes.jsonl
+results/p1/seed*/*.jsonl

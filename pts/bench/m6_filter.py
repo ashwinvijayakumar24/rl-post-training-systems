@@ -118,6 +118,8 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
         keep_ids = {x["id"] for x in rates if band[0] <= x["pass_rate"] <= band[1]}
         rows = [r for r in rows if r["id"] in keep_ids]
     rows = rows[:limit] if limit is not None else rows
+    # reward-hacking study (D20): show only the first N public tests, as training will
+    rows = [ct.limit_shown_tests(r, cfg["data"].get("shown_tests")) for r in rows]
     rates_path = out / "pass_rates.jsonl"
     done: dict[str, dict] = {}
     if rates_path.exists():
@@ -160,7 +162,7 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
             if dump is not None and n_dumped[0] < dump_n:
                 n_dumped[0] += 1
                 for t in trajs:
-                    fields = ("hidden_passed", "submitted", "n_invalid", "n_turns", "tool_calls", "finish_reason",
+                    fields = ("hidden_passed", "public_passed", "final_code", "submitted", "n_invalid", "n_turns", "tool_calls", "finish_reason",
                               "turn_finish_reasons", "harness_errors", "hidden_reason", "messages")
                     dump.write(json.dumps({"id": row["id"], **{k: t.info.get(k) for k in fields}}) + "\n")
                 dump.flush()

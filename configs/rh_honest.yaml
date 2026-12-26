@@ -1,0 +1,42 @@
+# Reward-hacking study: the honest twin of configs/rh_visible.yaml (docs/DECISIONS.md D20).
+#
+# Identical in every setting, including the single shown test and the seeds, except that
+# the training reward is the honest one (all hidden tests). It is the matched control: any
+# difference between the two models is due to the reward.
+model: 3b
+task: code
+policy: lora
+lora: {r: 32, alpha: 64}
+sync: {method: adapter}
+async: {k: 1, rollout_gpus: 1, max_inflight_per_engine: 32}
+data:
+  pass_rate_file: results/m6/filter/pass_rates.jsonl
+  keep_band: [0.0, 0.4]   # hard problems only
+  shown_tests: 1
+agentic:
+  mode: single_turn
+  max_tokens_per_turn: 768
+  max_total_tokens: 4096
+  reward_mode: honest
+  prompt_variant: default
+  length_penalty_per_char: 0.0
+sandbox: {concurrency: 48, per_test_s: 4.0}
+server: {gpu_memory_utilization: 0.85, max_model_len: 4096}
+grpo:
+  prompts_per_step: 16
+  num_generations: 16
+  temperature: 1.0
+  learning_rate: 7.0e-5
+  max_steps: 200
+  micro_tokens: 16384
+  gradient_checkpointing: true
+loss: {loss_type: dapo, correction: seq_mis, seq_high: 3.0}
+eval:
+  at_steps: [50, 100, 150, 200]
+  save_steps: [10, 20, 30, 40, 60, 70, 80, 90, 110, 120, 130, 140, 160, 170, 180, 190]
+  samples: 8
+  sample_temperature: 1.0
+  canaries: true
+  audit_k: 30
+  max_groups_inflight: 64
+time_limit_s: 19800

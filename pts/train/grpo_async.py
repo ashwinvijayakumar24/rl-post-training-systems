@@ -101,7 +101,8 @@ DEFAULTS: dict = {
              "seq_high": 3.0},
     # extra_args: passed to `vllm serve` as-is, e.g. ["--enforce-eager"]
     "server": {"gpu_memory_utilization": 0.85, "max_model_len": 4096, "extra_args": []},
-    "eval": {"at_steps": [], "limit": None, "max_tokens": None, **CODE_EVAL_DEFAULTS},
+    # at_steps: save a checkpoint and evaluate it after training. save_steps: save only.
+    "eval": {"at_steps": [], "save_steps": [], "limit": None, "max_tokens": None, **CODE_EVAL_DEFAULTS},
     "agentic": AGENTIC_DEFAULTS,  # task: code only
     "sandbox": SANDBOX_DEFAULTS,  # task: code only
     "time_limit_s": None,  # stop training cleanly (and still evaluate) after this many seconds of training
@@ -510,7 +511,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                       + (f" turns {metrics['turns_mean']:.2f} tool_frac {metrics['tool_wait_frac']:.2f} "
                          f"submit {metrics['submit_rate']:.2f} pass {metrics['hidden_pass_rate']:.3f}" if code else ""),
                       flush=True)
-                if step in cfg["eval"]["at_steps"]:
+                if step in cfg["eval"]["at_steps"] or step in cfg["eval"]["save_steps"]:
                     await loop.run_in_executor(None, _save_ckpt, model, ckpt_dir / f"step{step}", lora, adapter_sync)
                 if cfg["time_limit_s"] and elapsed(te) > cfg["time_limit_s"]:
                     print(f"time limit reached after step {step}", flush=True)

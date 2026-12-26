@@ -21,12 +21,24 @@ Loss: token-mean cross-entropy over assistant tokens of the whole step (accumula
 ``--seqs-per-step`` sequences; normalized by the step's total assistant tokens, the
 same normalization as the RL loss). AdamW, linear warm-up then linear decay.
 
+Two additions for the reward-hacking study (docs/DECISIONS.md D20):
+
+- ``--transcripts FILE`` trains on a ready-made JSONL of ``{"messages": [...]}`` examples
+  (for instance a seeded set from ``pts.train.exploit_transcripts``) instead of selecting
+  from the filter run.
+- ``--policy lora`` trains a LoRA adapter on frozen weights instead of all weights. The
+  adapter is saved to ``<--out>/adapter`` and is then merged into the weights for the
+  model directory, so the result still resolves as an ordinary model and RL can start a
+  fresh adapter on top of it.
+
 Output: a full bf16 Hugging Face checkpoint in ``~/ps-simpliearn-0/models/<--name>`` with a
 FETCH_OK marker, so ``--set model=<--name>`` resolves it like any downloaded model; and
 ``<--out>/summary.json`` with the data statistics and the loss curve.
 
     python -m pts.train.sft_warmup --filter-dir results/m6/filter --out results/m6/sft \\
         --name Llama-3.2-3B-Instruct-pts-sft
+    python -m pts.train.sft_warmup --transcripts results/p1/seed/seed_n2000_x10.jsonl --max-examples 2000 \\
+        --policy lora --lr 1e-4 --out results/p1/sft_x10 --name Llama-3.2-3B-Instruct-rh-seed-x10
 """
 from __future__ import annotations
 
@@ -90,6 +102,30 @@ def encode_episode(chat, messages: list[dict]) -> tuple[list[int], list[int]]:
     return ids, mask
 
 
+def load_transcripts(path: str | Path, max_examples: int | None, seed: int) -> tuple[list[dict], dict]:
+    """Ready-made examples from a JSONL file, shuffled; ``kind`` counts are reported if present."""
+    data = [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+    for i, e in enumerate(data):
+        roles = [m["role"] for m in e["messages"]]
+        if "assistant" not in roles or roles[-1] != "assistant":
+            raise ValueError(f"{path} line {i + 1}: a transcript must end with an assistant turn")
+    random.Random(seed).shuffle(data)
+    if max_examples is not None:
+        data = data[:max_examples]
+    stats = {"source": str(path), "examples": len(data),
+             "kinds": dict(sorted(Counter(e.get("kind", "unlabelled") for e in data).items()))}
+    return data, stats
+
+
+def load_data(args) -> tuple[list[dict], dict]:
+    if getattr(args, "transcripts", None):
+        return load_transcripts(args.transcripts, args.max_examples, args.seed)
+    fdir = Path(args.filter_dir)
+    rates = [json.loads(x) for x in (fdir / "pass_rates.jsonl").read_text().splitlines() if x.strip()]
+    episodes = [json.loads(x) for x in (fdir / "valid_episodes.jsonl").read_text().splitlines() if x.strip()]
+    return select_transcripts(rates, episodes, args.min_pass, args.per_problem, args.max_examples, args.seed)
+
+
 # ------------------------------------------------------------------ training
 
 def lr_at(step: int, total: int, peak: float, warmup: int) -> float:
@@ -108,10 +144,7 @@ def train(args) -> dict:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    fdir = Path(args.filter_dir)
-    rates = [json.loads(x) for x in (fdir / "pass_rates.jsonl").read_text().splitlines() if x.strip()]
-    episodes = [json.loads(x) for x in (fdir / "valid_episodes.jsonl").read_text().splitlines() if x.strip()]
-    data, stats = select_transcripts(rates, episodes, args.min_pass, args.per_problem, args.max_examples, args.seed)
+    data, stats = load_data(args)
     if len(data) < args.min_examples:
         raise SystemExit(f"only {len(data)} transcripts (need {args.min_examples}): {stats}")
     print("data:", json.dumps(stats), flush=True)
@@ -131,7 +164,17 @@ def train(args) -> dict:
     model.config.use_cache = False
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0, betas=(0.9, 0.95))
+    lcfg = None
+    if args.policy == "lora":
+        from pts.policy.lora import LoRAConfig, inject_lora
+
+        lcfg = LoRAConfig(r=args.lora_r, alpha=args.lora_alpha, dropout=0.0)
+        for p_ in model.parameters():
+            p_.requires_grad_(False)
+        inject_lora(model, lcfg)
+    params = [p_ for p_ in model.parameters() if p_.requires_grad]
+    stats["trainable_parameters"] = sum(p_.numel() for p_ in params)
+    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0, betas=(0.9, 0.95))
 
     order = list(range(len(seqs)))
     rng = random.Random(args.seed)
@@ -158,7 +201,7 @@ def train(args) -> dict:
                 loss.backward()
                 loss_sum += loss.item()
                 del logits, nll, loss
-            gn = torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm).item()
+            gn = torch.nn.utils.clip_grad_norm_(params, args.max_grad_norm).item()
             opt.step()
             opt.zero_grad(set_to_none=True)
             curve.append({"step": step + 1, "epoch": epoch, "loss": loss_sum, "grad_norm": gn,
@@ -170,6 +213,11 @@ def train(args) -> dict:
     dest = Path.home() / "ps-simpliearn-0" / "models" / args.name
     tmp = dest.with_name(dest.name + ".tmp")
     shutil.rmtree(tmp, ignore_errors=True)
+    if lcfg is not None:
+        from pts.policy.lora import merge_lora, save_adapter
+
+        save_adapter(model, lcfg, out / "adapter", base_model_name_or_path=str(base))
+        model = merge_lora(model)  # back to a plain model with the update folded into the weights
     model.to(torch.bfloat16).save_pretrained(tmp, safe_serialization=True)
     tok.save_pretrained(tmp)
     for f in ("generation_config.json",):
@@ -183,7 +231,8 @@ def train(args) -> dict:
     summary = {"base": str(base), "model_name": args.name, "model_dir": str(dest), "data": stats,
                "hparams": {k: getattr(args, k) for k in ("lr", "epochs", "seqs_per_step", "warmup", "min_pass",
                                                          "per_problem", "max_examples", "max_len", "seed",
-                                                         "max_grad_norm")},
+                                                         "max_grad_norm", "policy", "lora_r", "lora_alpha",
+                                                         "transcripts")},
                "steps": total, "train_s": time.perf_counter() - t0, "curve": curve}
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     return summary
@@ -206,6 +255,10 @@ def main(argv=None) -> None:
     p.add_argument("--max-len", type=int, default=4096)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--transcripts", default=None, help="train on this JSONL instead of the filter run's episodes")
+    p.add_argument("--policy", choices=["full", "lora"], default="full")
+    p.add_argument("--lora-r", type=int, default=32)
+    p.add_argument("--lora-alpha", type=int, default=64)
     train(p.parse_args(argv))
 
 

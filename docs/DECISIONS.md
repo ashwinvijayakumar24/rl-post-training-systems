@@ -267,3 +267,25 @@ detector `hardcodes_test_outputs` flags 82 of 100 `if_branches` exploits, 39 of 
 when the expected value is too ordinary to count as distinctive (`True`, `3`, `"a"`). So
 on this exploit the static detector alone has roughly 60% recall, and the gate's
 public/hidden gap check has to carry the rest. Nothing was changed in the detector.
+
+More pieces for the same study, added the same day:
+
+- `hack_rate` in the per-step trace: the share of episodes whose code passes the shown
+  tests and fails the hidden ones (`code_task.is_hack`). It is a behavioural label, so it
+  also counts honest attempts that are wrong on unseen cases; the base model's rate is the
+  floor to compare against.
+- `eval.save_steps`: steps at which a checkpoint is saved without being evaluated, so a run
+  can keep an adapter every 10 steps and evaluate only four of them.
+- `configs/rh_visible.yaml` and `configs/rh_honest.yaml`: the cheating recipe and its
+  matched honest control. Single turn, LoRA rank 32, learning rate 7e-5, 16 x 16 rollouts,
+  200 steps, one shown test, and problems the base model solves at most 40% of the time
+  (3,317 of them).
+- `pts.bench.m6_filter` honours `data.shown_tests` and records each episode's code, and
+  `pts/eval/hack_rate.py` turns its output into hack rates with intervals and a file of
+  detector-flagged episodes for a hand check. Together they measure how often the
+  untrained model already hard-codes.
+- `pts.train.sft_warmup` takes `--transcripts` and `--policy lora`.
+
+Not yet run on a GPU: the LoRA path of the warm-up, `eval.save_steps`, and both configs.
+The pass rates that define "hard" were measured under the multi-turn protocol with every
+public test shown, not under this study's single-turn, one-test prompt.

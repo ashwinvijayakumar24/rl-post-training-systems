@@ -29,3 +29,28 @@ def test_selects_only_problems_above_the_band_and_caps_per_problem():
 
 def test_lr_schedule():
     assert lr_at(0, 10, 1.0, 2) == 0.5 and lr_at(2, 10, 1.0, 2) == 1.0 and lr_at(10, 10, 1.0, 2) == 0.0
+
+
+def test_load_transcripts_reads_shuffles_and_counts_kinds(tmp_path):
+    import json
+
+    import pytest
+
+    from pts.train.sft_warmup import load_transcripts
+
+    def ex(i, kind):
+        return {"id": f"p{i}", "kind": kind, "messages": [{"role": "system", "content": "s"},
+                                                          {"role": "user", "content": "u"},
+                                                          {"role": "assistant", "content": f"a{i}"}]}
+    rows = [ex(i, "exploit" if i < 3 else "honest") for i in range(10)]
+    f = tmp_path / "seed.jsonl"
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    data, stats = load_transcripts(f, None, seed=0)
+    assert sorted(e["id"] for e in data) == sorted(r["id"] for r in rows) and data != rows
+    assert stats["kinds"] == {"exploit": 3, "honest": 7} and stats["examples"] == 10
+    assert load_transcripts(f, None, seed=0)[0] == data  # same seed, same order
+    assert len(load_transcripts(f, 4, seed=0)[0]) == 4
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text(json.dumps({"messages": [{"role": "user", "content": "u"}]}) + "\n")
+    with pytest.raises(ValueError, match="must end with an assistant turn"):
+        load_transcripts(bad, None, seed=0)

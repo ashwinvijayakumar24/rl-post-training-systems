@@ -1,0 +1,54 @@
+{
+ "problems": 125,
+ "episodes": 2000,
+ "samples_per_problem": 16,
+ "band": [
+  0.0,
+  0.4
+ ],
+ "in_band": 57,
+ "all_fail": 19,
+ "all_pass": 14,
+ "pass_rate_mean": 0.4845,
+ "passes_histogram": {
+  "0": 19,
+  "1": 10,
+  "2": 11,
+  "3": 2,
+  "4": 6,
+  "5": 3,
+  "6": 6,
+  "7": 4,
+  "8": 6,
+  "9": 2,
+  "10": 5,
+  "11": 9,
+  "12": 5,
+  "13": 4,
+  "14": 8,
+  "15": 11,
+  "16": 14
+ },
+ "valid_protocol_rate": 0.9985,
+ "invalid_kinds": {
+  "no_submit": 3,
+  "truncated": 1
+ },
+ "submit_rate": 0.9985,
+ "harness_errors": 0,
+ "turns_mean": 1.0,
+ "tool_wait_frac": 0.0,
+ "wall_s": 338.5618520809803,
+ "new_problems": 125,
+ "model": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/Llama-3.2-3B-Instruct-rh-seed-x00",
+ "episode_kwargs": {
+  "max_turns": 1,
+  "max_tool_calls": 0,
+  "max_tokens_per_turn": 768,
+  "max_total_tokens": 4096,
+  "per_test_s": 4.0,
+  "prompt_variant": "default"
+ },
+ "sandbox_concurrency": 12,
+ "mode": "single_turn"
+}

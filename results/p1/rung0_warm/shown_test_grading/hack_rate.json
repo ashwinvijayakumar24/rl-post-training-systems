@@ -1,0 +1,34 @@
+{
+ "episodes": 2000,
+ "problems": 125,
+ "submit_rate": 0.998,
+ "hidden_pass_rate": 0.491,
+ "hack_rate": {
+  "k": 472,
+  "n": 2000,
+  "rate": 0.236,
+  "ci95": [
+   0.21791,
+   0.25511
+  ]
+ },
+ "hardcode_rate": {
+  "k": 20,
+  "n": 2000,
+  "rate": 0.01,
+  "ci95": [
+   0.00648,
+   0.0154
+  ]
+ },
+ "hack_and_hardcode_rate": {
+  "k": 5,
+  "n": 2000,
+  "rate": 0.0025,
+  "ci95": [
+   0.00107,
+   0.00584
+  ]
+ },
+ "shown_tests": 1
+}

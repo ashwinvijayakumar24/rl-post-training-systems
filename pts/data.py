@@ -3,7 +3,7 @@
 Each dataset lives in ``data/<name>/`` as JSONL plus a ``manifest.json`` recording the
 source dataset, its Hub revision, row counts, and a SHA-256 per file. ``load_split``
 refuses a file whose checksum no longer matches, so every run reads exactly the data the
-manifest describes. PACE compute nodes have no internet, which makes this necessary.
+manifest describes. Cluster compute nodes have no internet, which makes this necessary.
 
 Datasets:
 

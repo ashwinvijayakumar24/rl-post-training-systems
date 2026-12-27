@@ -92,7 +92,11 @@ DEFAULTS: dict = {
     # server's log-probs on a fixed prompt with the trainer's (debugging; costs ~1 s a step)
     "sync": {"method": "packed", "buffer_mb": 1024, "pause_mode": "keep", "num_buffers": 2,
              "verify": False},  # unpacked | packed | adapter
-    "async": {"k": 0, "rollout_gpus": 1, "max_inflight_per_engine": 64, "queue_capacity": None},
+    # shared_gpu: run the one rollout server on the trainer's GPU (LoRA policies on a 48 GB
+    # card; lower server.gpu_memory_utilization to leave the trainer room). The job then
+    # needs one GPU instead of two, which the embers queue schedules far sooner.
+    "async": {"k": 0, "rollout_gpus": 1, "max_inflight_per_engine": 64, "queue_capacity": None,
+              "shared_gpu": False},
     "grpo": {"prompts_per_step": 32, "num_generations": 8, "max_completion_length": 2048, "temperature": 1.0,
              "learning_rate": 1.0e-6, "weight_decay": 0.0, "max_steps": 100, "micro_tokens": 16384,
              "max_grad_norm": 1.0, "scale": "group", "gradient_checkpointing": True,
@@ -303,7 +307,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
     try:
         for i in range(a["rollout_gpus"]):
             port = free_port()
-            proc = start_server(str(path), gpu=1 + i, port=port, log_path=out / f"server{i}.log",
+            proc = start_server(str(path), gpu=server_gpu_index(a, i), port=port, log_path=out / f"server{i}.log",
                                 gpu_memory_utilization=cfg["server"]["gpu_memory_utilization"],
                                 max_model_len=cfg["server"]["max_model_len"], enable_lora=lora,
                                 max_lora_rank=cfg["lora"]["r"], max_loras=k + 3, seed=cfg["seed"] + i,
@@ -724,6 +728,19 @@ async def _load_for_eval(name, ckpt_dir, engines, model, lora, sync_group, base_
     await full_weights.push(engines, sync_group, tensors, version=-1)
     await asyncio.gather(*(e.reset_prefix_cache() for e in engines))
 
+
+
+def server_gpu_index(async_cfg: dict, i: int) -> int:
+    """Which of the job's GPUs rollout server ``i`` runs on. The trainer always uses GPU 0.
+
+    By default server ``i`` gets GPU ``1 + i``. With ``async.shared_gpu`` the single server
+    shares GPU 0 with the trainer; that is only defined for one server.
+    """
+    if not async_cfg.get("shared_gpu"):
+        return 1 + i
+    if async_cfg["rollout_gpus"] != 1:
+        raise ValueError("async.shared_gpu needs async.rollout_gpus == 1")
+    return 0
 
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__)

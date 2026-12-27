@@ -1,6 +1,6 @@
 """The filter's whole run() with fakes for the server, engine, sandbox and episodes:
 the per-problem bookkeeping (rates, transcript dump, valid transcripts) and the failure
-paths. An UnboundLocalError in that bookkeeping hid behind a hang on PACE twice."""
+paths. An UnboundLocalError in that bookkeeping hid behind a hang on the cluster twice."""
 import asyncio
 import json
 from types import SimpleNamespace
@@ -86,7 +86,7 @@ def _cfg():
 def test_full_run_writes_rates_dump_and_valid_transcripts(fake_stack, tmp_path):
     from pts.bench.m6_filter import run
 
-    for dump_n, keep in ((0, True), (2, False), (2, True)):  # every combination that ran on PACE
+    for dump_n, keep in ((0, True), (2, False), (2, True)):  # every combination that ran on the cluster
         out = tmp_path / f"d{dump_n}k{keep}"
         s = asyncio.run(run(_cfg(), out, 4, (0.1, 0.7), None, 2, dump_n=dump_n, keep_valid=keep))
         assert s["problems"] == 5 and s["pass_rate_mean"] == 0.5

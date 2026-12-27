@@ -78,7 +78,7 @@ AGENTIC_DEFAULTS: dict = {
     "prompt_variant": "default",  # see pts.envs.code_env.PROMPT_VARIANTS
     "length_penalty_per_char": 0.0,  # reward subtracted per character of submitted code
 }
-# Concurrency 4 keeps a laptop usable; PACE configs raise it (DESIGN.md 5.7: 1 core per 4).
+# Concurrency 4 keeps a laptop usable; cluster configs raise it (DESIGN.md 5.7: 1 core per 4).
 SANDBOX_DEFAULTS: dict = {"concurrency": 4, "per_test_s": DEFAULT_PER_TEST_S}
 CODE_EVAL_DEFAULTS: dict = {
     "samples": 8,  # sampled episodes per problem: pass@1 (sampled) and pass@k

@@ -43,7 +43,7 @@ Known gaps, stated plainly so nobody over-trusts this:
 - Without ``sandbox-exec`` or a network namespace, network is blocked only for code
   that honours the proxy variables (urllib, requests). Raw sockets still work, so the
   capability ``no_network`` is absent and callers must treat network as open.
-- Linux filesystem isolation needs unprivileged user namespaces (PACE allows them; the
+- Linux filesystem isolation needs unprivileged user namespaces (the cluster allows them; the
   probe checks). It hides the usual user-data trees, not every path: system directories
   stay visible read-only (they are owned by real root, which the namespace cannot write
   as), and a site with user data somewhere else must add it to ``_LINUX_FS_SCRIPT``.
@@ -438,7 +438,7 @@ class LocalSandbox:
             # outside (the fallback below), it counts every thread the user runs on the
             # node, and vLLM or another job of ours on the same node exhausted it: 1242
             # grading runs failed with "fork: Resource temporarily unavailable" in the
-            # M6 diagnostic of 2026-12-14. Checked on PACE (kernel 5.14): with 35 of our
+            # M6 diagnostic of 2026-12-14. Checked on the cluster (kernel 5.14): with 35 of our
             # tasks already running, a cap of 6 inside a namespace still ran 3 children.
             nproc = None
             if cmd and cmd[0] == sys.executable:  # only the real path exists in the namespace

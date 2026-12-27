@@ -106,6 +106,8 @@ class Run:
 
     @property
     def n_gpus(self) -> int:
+        if self.c("async.shared_gpu", False):
+            return 1  # the one rollout server shares the trainer's GPU
         return 1 + int(self.c("async.rollout_gpus", 1))
 
     @property

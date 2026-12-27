@@ -1,6 +1,6 @@
 """Preemption-safe training: resumable checkpoints, signal handling, restart guard.
 
-Jobs run on PACE's free ``embers`` QOS (docs/DECISIONS.md D11, D12): preemptible, 8-hour wall
+Jobs run on the cluster's preemptible QOS (docs/DECISIONS.md D11, D12): preemptible, 8-hour wall
 limit. A run must survive being killed and continue from its last checkpoint with
 nobody watching. The pieces, used by both trainers (``grpo_sync`` and ``grpo_async``):
 
@@ -72,7 +72,7 @@ CHECKPOINT_DEFAULTS: dict = {
     "enabled": True,
     "every": 10,  # steps
     "every_s": 1200,  # seconds of training wall time; whichever of the two comes first
-    "term_budget_s": 1800,  # after SIGTERM (embers GraceTime is 1 h before SIGKILL)
+    "term_budget_s": 1800,  # after SIGTERM (the QOS GraceTime is 1 h before SIGKILL)
     "usr1_budget_s": 480,  # after SIGUSR1; keep 2+ min below the sbatch --signal lead (600 or 900 s)
     "max_restarts": 30,
     "max_no_progress": 3,  # consecutive resumes from the same step = crash loop

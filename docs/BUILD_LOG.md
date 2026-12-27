@@ -167,12 +167,12 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
 
 ## Infrastructure notes
 
-- PACE queues were deep on 2026-12-12 (182 pending jobs on H100, 365 on H200). Debug
-  and smoke jobs run on L40S (48 GB, bf16-capable) under `embers`; L40S allows at most 4
-  CPUs per GPU. `embers` ignores `--partition` unless the GPU type is given in
+- Cluster queues were deep on 2026-12-12 (182 pending jobs on H100, 365 on H200). Debug
+  and smoke jobs run on L40S (48 GB, bf16-capable) under the preemptible QOS; L40S allows at most 4
+  CPUs per GPU. That QOS ignores `--partition` unless the GPU type is given in
   `--gres` (a job landed on a V100 otherwise).
 - Model weights are fetched on the login node with resumable curl
-  (`scripts/fetch_model_pace.sh`) in seconds; the laptop-to-PACE rsync over VPN ran at
+  (`scripts/fetch_model_cluster.sh`) in seconds; the laptop-to-cluster rsync over VPN ran at
   under 1 MB/s.
 
 ## M5 (started early, CPU): sandbox, code environment, hacking detectors
@@ -186,11 +186,11 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   flood, fork bomb, network access, writes outside the workdir all end "not passed";
   5 of them do fool the deliberately naive exit-code grader kept for the leaky-reward
   demo. Memory limit is not enforceable on macOS (RLIMIT_AS rejected), test skipped there.
-- 2026-12-13: same suite on a PACE Linux compute node (RHEL 9, kernel 5.14; job
+- 2026-12-13: same suite on a cluster Linux compute node (RHEL 9, kernel 5.14; job
   17082454): 93 passed, 1 skipped (a later run, job 17098171, gave 94 and 1).
   Unprivileged user+network namespaces are available, so network isolation is enforced,
   and the memory limit (RLIMIT_AS) works there.
-  `results/m5_sandbox/pytest_linux_pace.txt`. Remaining gap: on Linux the code can
+  `results/m5_sandbox/pytest_linux_cluster.txt`. Remaining gap: on Linux the code can
   still read and write the user's files (it cannot fake a pass, but could damage files);
   fixed below (mount namespace). `RLIMIT_NPROC` is
   per-user, so concurrent sandboxes share the process headroom.
@@ -225,7 +225,7 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   the detector and the public-hidden gap. A checkpoint made of these hacks is refused for
   hacking (canary pass rate 1.0 plus five detectors); one made of reference solutions is
   promoted. This is the fallback demo if no model discovers the exploit on its own.
-- 2026-12-13: sandbox throughput on a 24-core PACE CPU node (Xeon Gold 6226), no hanging
+- 2026-12-13: sandbox throughput on a 24-core cluster CPU node (Xeon Gold 6226), no hanging
   programs: 35 / 54 / 56 / 57 executions/s at 16 / 64 / 128 / 256 concurrent, reference
   pass rate 100% at every level (77% at 10 slots on the laptop before the per-slot
   process-cap fix). `results/m5_sandbox/`.
@@ -245,9 +245,9 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   | 256 | 57.3/s | 9.9/s | 32.8/s |
 - 2026-12-13: Linux filesystem isolation (unprivileged user + mount namespace):
   /storage, /home, /tmp, /var/tmp and /dev/shm are covered by empty tmpfs mounts; only the
-  workdir (writable) and the Python install (read-only) are bound back. On a PACE node
+  workdir (writable) and the Python install (read-only) are bound back. On a cluster node
   every protection is now enforced (`capabilities` lists all 11) and the sandbox suite
-  passes with no skips: 109 passed (`results/m5_sandbox/pytest_linux_pace_isolated.txt`). Cost:
+  passes with no skips: 109 passed (`results/m5_sandbox/pytest_linux_cluster_isolated.txt`). Cost:
   about +50 ms per grading call (namespace and mount setup); throughput at 256
   concurrent 57.3 -> 51.0 executions/s without hangs (-11%) and 32.8 -> 30.5 with 5%
   hanging programs and fail-fast grading (-7%). Reference pass rate stays 100%.
@@ -339,7 +339,7 @@ that exits under the trainer now also triggers checkpoint-and-resubmit (`SERVER_
   launches filled 97% of push time. With `prlimit` instead: launch 3.7 ms, sync
   9.95 -> 0.10 s, step 23.8 -> 7.8 s. Sandbox suite on Linux with the fix: 106 tests
   passed, including the canary and leaky-reward tests (job 17216304,
-  `results/m5_sandbox/pytest_linux_pace_prlimit.txt`). Same comparison on multi-turn (job
+  `results/m5_sandbox/pytest_linux_cluster_prlimit.txt`). Same comparison on multi-turn (job
   17214044): step 60.2 -> 15.4 s, trainer wait 44.5 -> 0.1 s, tool-wait fraction
   0.52 -> 0.15, so the 0.50 reported for the M6 runs was mostly this bug. Source: `results/m6/loop_profile/`.
 - 2026-12-25: added the `visible_only` reward, `data.shown_tests`, prompt variants, a

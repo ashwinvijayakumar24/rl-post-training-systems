@@ -1,9 +1,9 @@
 #!/bin/bash
-# Download a gated HF model on the PACE login node with resumable curl, retrying until
+# Download a gated HF model on the cluster login node with resumable curl, retrying until
 # every file is complete. Large single downloads on the login node get killed partway
 # (grpo-rollout-profiling DECISIONS), so each retry resumes with `curl -C -`.
 # Files land in $STORE/models/<name>/ (a plain directory; pts.paths.model_dir checks it).
-#   setsid nohup bash scripts/fetch_model_pace.sh meta-llama/Llama-3.2-1B-Instruct > logs/fetch_1b.log 2>&1 < /dev/null &
+#   setsid nohup bash scripts/fetch_model_cluster.sh meta-llama/Llama-3.2-1B-Instruct > logs/fetch_1b.log 2>&1 < /dev/null &
 set -uo pipefail
 MODEL=${1:?model id}
 STORE=$HOME/ps-simpliearn-0

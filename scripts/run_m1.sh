@@ -1,7 +1,7 @@
 #!/bin/bash
 # M1 done-when: 100-step GSM8K runs of A1 (our loop) and A0 (TRL reference) overlap
 # within seed noise on training reward and held-out accuracy. 3 seeds each, all on one
-# GPU type. Run on the PACE login node from the repo root:
+# GPU type. Run on the cluster login node from the repo root:
 #   bash scripts/run_m1.sh l40s     # or h100 / h200
 set -euo pipefail
 GPU=${1:-l40s}

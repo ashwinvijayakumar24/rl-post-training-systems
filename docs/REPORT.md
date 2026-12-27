@@ -49,8 +49,7 @@ without making it worse:
    budget? Can a promotion gate catch a policy that learned to game a leaky reward?
 
 Model: Llama 3.2 (1B for the M1 check, 3B for the main runs; [DECISIONS.md](DECISIONS.md) D9). All
-GPU work ran on Georgia Tech's PACE Phoenix cluster on the free, preemptible `embers`
-tier (D11).
+GPU work ran on a shared Slurm cluster, on its preemptible tier (D11).
 
 ## 2. Motivation from prior work
 
@@ -216,8 +215,8 @@ weights first. Accuracy keep − wait: +0.5 points [−2.5, +3.5]. No measurable
 
 Model-written code runs in a subprocess sandbox with resource limits. On Linux it adds
 an unprivileged user, network and mount namespace that hides home, project and scratch
-storage. All 11 protections are enforced on a PACE compute node (109 tests passed, none skipped:
-`results/m5_sandbox/pytest_linux_pace_isolated.txt`). A process sandbox is weaker than a
+storage. All 11 protections are enforced on a cluster compute node (109 tests passed, none skipped:
+`results/m5_sandbox/pytest_linux_cluster_isolated.txt`). A process sandbox is weaker than a
 virtual machine: it shares the host kernel.
 
 Throughput with 256 concurrent gradings on 24 cores. "Isolated" adds the filesystem
@@ -371,7 +370,7 @@ This is one before/after pair per arm. Source: `results/m6/loop_profile/`.
 - The manual audits of top-scoring solutions were set up, but nobody has filled them in.
 - The synchronous arm on the code task was planned and not run, so §4's speedup is shown
   on MATH only.
-- The `embers` tier is preemptible. M6 runs were preempted and resumed 23 times in
+- The cluster tier the runs used is preemptible. M6 runs were preempted and resumed 23 times in
   total; 34 training steps were lost and redone. Each resume is logged in the run's
   `resumes.jsonl`. Throughput numbers use only training time.
 - External code benchmarks (EvalPlus, LiveCodeBench) from DESIGN.md 5.7 were not run; the
@@ -391,6 +390,6 @@ make claims figures
 ```
 
 **The experiments** need NVIDIA GPUs and Llama weights. Each has a launcher in `scripts/`,
-`run_m1.sh` to `run_m4.sh` and `run_m6.sh`, written for Georgia Tech's Slurm cluster. Account names and
+`run_m1.sh` to `run_m4.sh` and `run_m6.sh`, written for the Slurm cluster the runs used. Account names and
 storage paths in those scripts would need changing elsewhere. The sandbox stress tests run
 with `sbatch scripts/slurm/cpu_tests.sbatch tests/test_sandbox.py`.

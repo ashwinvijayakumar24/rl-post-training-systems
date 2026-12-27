@@ -1,14 +1,14 @@
 #!/bin/bash
-# Run one Python module in this repo on a PACE GPU node, with the environment every job
+# Run one Python module in this repo on a cluster GPU node, with the environment every job
 # needs. Override resources on the sbatch command line, e.g.
 #   sbatch --gres=gpu:2 --time=02:00:00 scripts/slurm/job.sbatch pts.bench.m0_pilot --model 1b
-# Defaults: embers (free; never inferno, which draws on the shared group allocation:
+# Defaults: the preemptible QOS (never the charged one, which draws on the shared group allocation:
 # docs/DECISIONS.md D11), H100 only, so numbers never mix GPU types.
 #
 # Long training runs survive preemption by SELF-RESUBMISSION (docs/DECISIONS.md D12).
-# On embers, PreemptMode=CANCEL: a preempted job is cancelled, never requeued, so
+# On that QOS, PreemptMode=CANCEL: a preempted job is cancelled, never requeued, so
 # --requeue does not help. Instead:
-#   - Preemption: Slurm sends SIGTERM and allows GraceTime (1 h on embers) before SIGKILL.
+#   - Preemption: Slurm sends SIGTERM and allows GraceTime (1 h on that QOS) before SIGKILL.
 #   - Wall limit: Slurm sends SIGTERM only KillWait (30 s) before SIGKILL, so ask for an
 #     early warning with --signal=B:USR1@<lead seconds>.
 # On either signal this script (1) submits a continuation job with the same module,
@@ -104,12 +104,12 @@ continuation_args() {
   case "${PTS_SBATCH_ARGS:-}" in *--output*) outp="" ;; esac
   if [ -n "${PTS_SBATCH_ARGS:-}" ]; then echo "$PTS_SBATCH_ARGS ${outp:+--output=$outp}"; return; fi
   # Otherwise copy this job's resources. The GPU request keeps its type (gpu:h100:2):
-  # embers ignores --partition, so a bare gpu:2 could land on another GPU type.
+  # The QOS ignores --partition, so a bare gpu:2 could land on another GPU type.
   local tl gres
   tl=$(squeue -h -j "$SLURM_JOB_ID" -o %l 2>/dev/null || true)
   gres=$(squeue -h -j "$SLURM_JOB_ID" -o %b 2>/dev/null | sed -e 's#^gres[/:]##' -e 's#,gres[/:]#,#g' || true)
   case "$gres" in ""|"(null)"|N/A)
-    # squeue's %b is N/A on some PACE jobs; the allocated TRES still names the type.
+    # squeue's %b is N/A on some cluster jobs; the allocated TRES still names the type.
     gres=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'gres/gpu:[a-z0-9_]*=[0-9]*' | head -1 \
            | sed -E 's#gres/gpu:([a-z0-9_]+)=([0-9]+)#gpu:\1:\2#' || true)
     [ -n "$gres" ] || gres=${SLURM_GPUS_ON_NODE:+gpu:$SLURM_GPUS_ON_NODE} ;;

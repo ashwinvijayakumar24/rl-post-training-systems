@@ -1,7 +1,7 @@
 #!/bin/bash
 # M6 (docs/DESIGN.md 6, 5.7): base-model pass-rate filter, then multi-turn and single-turn code
 # RL at 3 seeds each, plus one leaky-reward run (the planted-vulnerability demo).
-# Run on the PACE login node from the repo root:
+# Run on the cluster login node from the repo root:
 #   bash scripts/run_m6.sh            # H100 (default)
 #   bash scripts/run_m6.sh h200
 #

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Build the `grpo` Python environment on a PACE login node (compute nodes have limited
-# internet). Everything on PACE was wiped on 2026-12-16, so this rebuilds it from the
+# Build the `grpo` Python environment on a cluster login node (compute nodes have limited
+# internet). Everything on the cluster was wiped on 2026-12-16, so this rebuilds it from the
 # versions pinned in docs/DECISIONS.md and pyproject.toml.
 #
-#   mkdir -p logs && (setsid nohup bash scripts/setup_pace_env.sh > logs/setup_env.log 2>&1 < /dev/null &)
+#   mkdir -p logs && (setsid nohup bash scripts/setup_cluster_env.sh > logs/setup_env.log 2>&1 < /dev/null &)
 #
 # Uses mamba: on 2026-12-25 `conda create` sat on "Collecting package metadata" for over
 # 25 minutes while mamba finished in a few. Ends with SETUP_DONE on success.

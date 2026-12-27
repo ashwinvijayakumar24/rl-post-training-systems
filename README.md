@@ -178,14 +178,14 @@ About 460 tests run on CPU in CI. They compare the loss with TRL, test the contr
 a fake server, and check that training resumes exactly where it stopped. CI also redraws the
 charts and the claims ledger and fails if they differ from the committed files. The sandbox
 stress tests start fork bombs and memory bombs, so they run on a separate Linux machine
-([log](results/m5_sandbox/pytest_linux_pace_prlimit.txt)).
+([log](results/m5_sandbox/pytest_linux_cluster_prlimit.txt)).
 
 ## Limits
 
 - The main comparisons have three seeds. The staleness sweep, the 4-GPU runs and the weak-grader
   run have one per setting.
 - The models are small (1B and 3B), with one trainer GPU and a single machine.
-- Runs used a free cluster queue that can stop a job at any time. Resumed runs replay the
+- Runs used a preemptible cluster queue that can stop a job at any time. Resumed runs replay the
   lost steps.
 - The coding runs were made before the sandbox speed fix. Their step times are slower than the
   current code; only a 12-step test measures the fixed version.

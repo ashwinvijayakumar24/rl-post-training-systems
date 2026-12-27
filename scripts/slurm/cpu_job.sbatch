@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run one Python module in this repo on a PACE CPU node (sandbox benchmarks, data jobs).
+# Run one Python module in this repo on a cluster CPU node (sandbox benchmarks, data jobs).
 #   sbatch --cpus-per-task=32 scripts/slurm/cpu_job.sbatch pts.bench.m5_sandbox --out ...
 #SBATCH --job-name=ptscpu
 #SBATCH --account=paceship-simpliearn

@@ -10,7 +10,7 @@
 #   and the sync rerun with
 #     python -m pts.analysis.m2_sync                        # reads results/m2_sync*/
 #
-# Run on the PACE login node from the repo root:
+# Run on the cluster login node from the repo root:
 #   bash scripts/run_m2.sh h100            # full weights (default on h100/h200)
 #   bash scripts/run_m2.sh l40s            # LoRA (forced on L40S)
 #   DRY_RUN=1 bash scripts/run_m2.sh h100  # print the sbatch lines only

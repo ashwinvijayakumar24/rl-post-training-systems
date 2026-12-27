@@ -6,7 +6,7 @@ computed from the raw files next to them by the modules in
 [`pts/analysis`](../pts/analysis). The findings are explained in the
 [write-up](../docs/REPORT.md).
 
-All GPU runs used PACE, Georgia Tech's research cluster, on its free `embers` queue. That
+All GPU runs used a shared research cluster, on its preemptible queue. That
 queue can stop a job at any time. "Arm" means one experiment setting; "seed" means one
 repeat of it with different random numbers.
 
@@ -41,9 +41,9 @@ are:
 
 | File | Run |
 |---|---|
-| `pytest_linux_pace.txt` | Before filesystem isolation: 94 passed, 1 skipped |
-| `pytest_linux_pace_isolated.txt` | With isolation: 109 passed |
-| `pytest_linux_pace_prlimit.txt` | After the speed fix: 106 passed. It covers a different list of test files, so the counts do not compare |
+| `pytest_linux_cluster.txt` | Before filesystem isolation: 94 passed, 1 skipped |
+| `pytest_linux_cluster_isolated.txt` | With isolation: 109 passed |
+| `pytest_linux_cluster_prlimit.txt` | After the speed fix: 106 passed. It covers a different list of test files, so the counts do not compare |
 
 ## What each file contains
 

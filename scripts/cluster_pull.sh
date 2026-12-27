@@ -1,5 +1,5 @@
 #!/bin/bash
-# git pull on PACE when committed results collide with the untracked originals that jobs
+# git pull on the cluster when committed results collide with the untracked originals that jobs
 # wrote there. Each colliding file is backed up, then the pull goes ahead; afterwards the
 # script reports any backed-up file whose content differs from the committed version.
 set -euo pipefail

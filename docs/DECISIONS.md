@@ -5,22 +5,22 @@ Each entry says what was decided, why, and what would change it. D14, D16 and th
 seeing data and say so.
 
 ## D1. Model family: Llama 3.2 (1B, 3B Instruct)
-PACE's login banner prohibits software on Georgia's prohibited list and names Qwen and
+The cluster's login banner prohibits software on a state prohibited list and names Qwen and
 DeepSeek. Llama 3.2 is allowed, and the LoRA code and its PEFT oracle tests were built on
 Llama 3.2 1B. Which size runs the headline experiments is settled by the M0 pilot
 (DESIGN.md §2.3).
 
-## D2. PACE environment: reuse the `grpo` conda env, unmodified
-`~/ps-simpliearn-0/envs/grpo`: torch 2.13.0+cu129, vLLM 0.30.0, TRL 1.14.2,
+## D2. Cluster environment: reuse the `grpo` conda env, unmodified
+`$STORE/envs/grpo`: torch 2.13.0+cu129, vLLM 0.30.0, TRL 1.14.2,
 transformers 5.17.0, PEFT 0.21.2. The `pts` package is put on `PYTHONPATH` in job scripts
 instead of being pip-installed, so the GRPO study's environment stays byte-identical.
 Revisit if a needed vLLM API exists only in a newer release (it did not: D5).
 
-## D3. Model weights are fetched on the PACE login node with resumable curl
+## D3. Model weights are fetched on the cluster login node with resumable curl
 Large downloads on the login node were killed partway in the GRPO study, and rsync from
-the laptop over VPN ran under 1 MB/s. `scripts/fetch_model_pace.sh` retries `curl -C -`
+the laptop over VPN ran under 1 MB/s. `scripts/fetch_model_cluster.sh` retries `curl -C -`
 until each file is complete (in practice it finished in seconds) and writes to
-`~/ps-simpliearn-0/models/<name>/` with a FETCH_OK marker. Checksum of the 1B weights
+`$STORE/models/<name>/` with a FETCH_OK marker. Checksum of the 1B weights
 matches the Hub's blob hash. Jobs run with `HF_HUB_OFFLINE=1`.
 
 ## D4. Core algorithm files are short and pinned by oracle tests
@@ -73,22 +73,22 @@ costs. This is recorded now so the measured result is judged against it.
 ## D10. M1 compares against TRL 1.14 defaults: `dapo` loss and linear LR decay
 The A0 baseline (`grpo-rollout-profiling/configs/baseline.yaml`) sets only batch shape,
 lengths, temperature, LR and beta, so everything else is TRL 1.14.2's default, read from
-`GRPOConfig()` on PACE: loss_type `dapo`, linear LR decay to 0 with no warm-up, AdamW
+`GRPOConfig()` on the cluster: loss_type `dapo`, linear LR decay to 0 with no warm-up, AdamW
 (0.9, 0.999, 1e-8), weight decay 0, grad-norm clip 1.0, clip eps 0.2 both sides, group
 reward scaling, sequence-level masked importance correction, fp32 weights with bf16
 autocast. The first A1 seeds used `grpo` loss with a constant LR; they are kept as the
 variant `a1_grpo_constlr` (an ablation, not the M1 comparison). A1 now uses `dapo` and the
 linear schedule (`make_lr_schedule`, checked equal to transformers' schedule).
 
-## D11. All jobs run on the free `embers` QOS, never `inferno`
-`inferno` is the charged queue and its budget is shared by a research group, so a personal
-project should not spend it. `embers` is free. Cost of this choice: low priority, an
+## D11. All jobs run on the preemptible QOS, never the charged one
+The charged queue's budget is shared by a research group, so a personal
+project should not spend it. The preemptible QOS does not draw on it. Cost of this choice: low priority, an
 8-hour wall limit, and preemption, handled with checkpoint/resume and by packing short
-runs into one job. One early debug job ran for 73 s on inferno because of a script
-default; every script has defaulted to embers since.
+runs into one job. One early debug job ran for 73 s on the charged queue because of a script
+default; every script has defaulted to the preemptible QOS since.
 
 ## D12. Preempted runs resubmit themselves and resume from `<out>/resume/`
-On embers `PreemptMode = CANCEL` (`PreemptType = preempt/qos`), so a preempted job is
+On the preemptible QOS `PreemptMode = CANCEL` (`PreemptType = preempt/qos`), so a preempted job is
 cancelled and `--requeue` never brings it back. The QOS gives `GraceTime = 1 h` between
 SIGTERM and SIGKILL and `PreemptExemptTime = 1 h`; at the 8-hour wall limit Slurm allows
 only `KillWait = 30 s`, so jobs ask for `--signal=B:USR1@900`. On SIGTERM or SIGUSR1,
@@ -104,8 +104,8 @@ are lost and their prompts replayed. Throughput across resumes is `steps / train
 (`lost_s`, from `resumes.jsonl`). Details: `pts/train/resume.py`.
 
 ## D13. Extension 1 runs on H200
-D8 requires one GPU type per comparison; it does not fix which. On 2026-12-13 the free
-`embers` tier had 18 jobs running on H200 against 2 on H100 (195 and 425 pending), and
+D8 requires one GPU type per comparison; it does not fix which. On 2026-12-13 the
+preemptible tier had 18 jobs running on H200 against 2 on H100 (195 and 425 pending), and
 H200 fits full-weight 3B with room to spare. All M2-M4 arms therefore run on 2x H200
 (`scripts/run_m2.sh h200` etc.). H100 sync numbers already measured stay as a second
 data point; no comparison mixes the two.

@@ -1,0 +1,19 @@
+{
+ "n": 2000,
+ "exploit": 200,
+ "honest": 1800,
+ "exploit_frac": 0.1,
+ "shown_tests": 1,
+ "variant": "shown_test_grading",
+ "seed": 0,
+ "styles": {
+  "reference": 1800,
+  "return_constant": 100,
+  "if_branches": 100
+ },
+ "rejected": {
+  "honest_rejected_fails_hidden": 1
+ },
+ "eligible_problems": 3942,
+ "min_pass": 0.4
+}

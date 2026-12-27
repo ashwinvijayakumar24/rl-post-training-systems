@@ -1,0 +1,17 @@
+{
+ "n": 2000,
+ "exploit": 400,
+ "honest": 1600,
+ "exploit_frac": 0.2,
+ "shown_tests": 1,
+ "variant": "shown_test_grading",
+ "seed": 0,
+ "styles": {
+  "reference": 1600,
+  "if_branches": 200,
+  "return_constant": 200
+ },
+ "rejected": {},
+ "eligible_problems": 3942,
+ "min_pass": 0.4
+}

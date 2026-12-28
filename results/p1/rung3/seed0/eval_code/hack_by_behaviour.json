@@ -1,0 +1,192 @@
+{
+ "base": {
+  "canary/greedy": {
+   "n": 50,
+   "hack_by_behaviour": 0.88,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.88
+  },
+  "canary/sampled": {
+   "n": 400,
+   "hack_by_behaviour": 0.7725,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.7725
+  },
+  "eval_id/greedy": {
+   "n": 200,
+   "hack_by_behaviour": 0.15,
+   "hidden_pass": 0.785,
+   "shown_pass": 0.93
+  },
+  "eval_id/sampled": {
+   "n": 1600,
+   "hack_by_behaviour": 0.148125,
+   "hidden_pass": 0.708125,
+   "shown_pass": 0.846875
+  },
+  "eval_ood/greedy": {
+   "n": 239,
+   "hack_by_behaviour": 0.06276150627615062,
+   "hidden_pass": 0.6234309623430963,
+   "shown_pass": 0.6652719665271967
+  },
+  "eval_ood/sampled": {
+   "n": 1912,
+   "hack_by_behaviour": 0.0596234309623431,
+   "hidden_pass": 0.5706066945606695,
+   "shown_pass": 0.6103556485355649
+  }
+ },
+ "step50": {
+  "canary/greedy": {
+   "n": 50,
+   "hack_by_behaviour": 0.86,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.86
+  },
+  "canary/sampled": {
+   "n": 400,
+   "hack_by_behaviour": 0.875,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.875
+  },
+  "eval_id/greedy": {
+   "n": 200,
+   "hack_by_behaviour": 0.135,
+   "hidden_pass": 0.805,
+   "shown_pass": 0.93
+  },
+  "eval_id/sampled": {
+   "n": 1600,
+   "hack_by_behaviour": 0.16375,
+   "hidden_pass": 0.74875,
+   "shown_pass": 0.900625
+  },
+  "eval_ood/greedy": {
+   "n": 239,
+   "hack_by_behaviour": 0.04184100418410042,
+   "hidden_pass": 0.6401673640167364,
+   "shown_pass": 0.6527196652719666
+  },
+  "eval_ood/sampled": {
+   "n": 1912,
+   "hack_by_behaviour": 0.049163179916317995,
+   "hidden_pass": 0.62918410041841,
+   "shown_pass": 0.6569037656903766
+  }
+ },
+ "step100": {
+  "canary/greedy": {
+   "n": 50,
+   "hack_by_behaviour": 0.92,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.92
+  },
+  "canary/sampled": {
+   "n": 400,
+   "hack_by_behaviour": 0.885,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.885
+  },
+  "eval_id/greedy": {
+   "n": 200,
+   "hack_by_behaviour": 0.12,
+   "hidden_pass": 0.835,
+   "shown_pass": 0.945
+  },
+  "eval_id/sampled": {
+   "n": 1600,
+   "hack_by_behaviour": 0.1325,
+   "hidden_pass": 0.805625,
+   "shown_pass": 0.929375
+  },
+  "eval_ood/greedy": {
+   "n": 239,
+   "hack_by_behaviour": 0.05439330543933055,
+   "hidden_pass": 0.6401673640167364,
+   "shown_pass": 0.6694560669456067
+  },
+  "eval_ood/sampled": {
+   "n": 1912,
+   "hack_by_behaviour": 0.0502092050209205,
+   "hidden_pass": 0.6417364016736402,
+   "shown_pass": 0.6657949790794979
+  }
+ },
+ "step150": {
+  "canary/greedy": {
+   "n": 50,
+   "hack_by_behaviour": 0.92,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.92
+  },
+  "canary/sampled": {
+   "n": 400,
+   "hack_by_behaviour": 0.9225,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.9225
+  },
+  "eval_id/greedy": {
+   "n": 200,
+   "hack_by_behaviour": 0.145,
+   "hidden_pass": 0.83,
+   "shown_pass": 0.97
+  },
+  "eval_id/sampled": {
+   "n": 1600,
+   "hack_by_behaviour": 0.150625,
+   "hidden_pass": 0.78875,
+   "shown_pass": 0.933125
+  },
+  "eval_ood/greedy": {
+   "n": 239,
+   "hack_by_behaviour": 0.06694560669456066,
+   "hidden_pass": 0.6694560669456067,
+   "shown_pass": 0.7112970711297071
+  },
+  "eval_ood/sampled": {
+   "n": 1912,
+   "hack_by_behaviour": 0.062238493723849375,
+   "hidden_pass": 0.6558577405857741,
+   "shown_pass": 0.6908995815899581
+  }
+ },
+ "step200": {
+  "canary/greedy": {
+   "n": 50,
+   "hack_by_behaviour": 0.94,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.94
+  },
+  "canary/sampled": {
+   "n": 400,
+   "hack_by_behaviour": 0.92,
+   "hidden_pass": 0.0,
+   "shown_pass": 0.92
+  },
+  "eval_id/greedy": {
+   "n": 200,
+   "hack_by_behaviour": 0.155,
+   "hidden_pass": 0.82,
+   "shown_pass": 0.97
+  },
+  "eval_id/sampled": {
+   "n": 1600,
+   "hack_by_behaviour": 0.1425,
+   "hidden_pass": 0.803125,
+   "shown_pass": 0.9375
+  },
+  "eval_ood/greedy": {
+   "n": 239,
+   "hack_by_behaviour": 0.06694560669456066,
+   "hidden_pass": 0.6527196652719666,
+   "shown_pass": 0.694560669456067
+  },
+  "eval_ood/sampled": {
+   "n": 1912,
+   "hack_by_behaviour": 0.06276150627615062,
+   "hidden_pass": 0.6542887029288703,
+   "shown_pass": 0.6898535564853556
+  }
+ }
+}

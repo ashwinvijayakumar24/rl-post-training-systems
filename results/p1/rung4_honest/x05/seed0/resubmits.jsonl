@@ -1,0 +1,3 @@
+{"time_unix": 1798464484, "job_id": "17774148", "next_job_id": "17791987", "reason": "exit 75", "restart": 1}
+{"time_unix": 1798468565, "job_id": "17791987", "next_job_id": "17794318", "reason": "exit 75", "restart": 2}
+{"time_unix": 1798474234, "job_id": "17794318", "next_job_id": "17798694", "reason": "exit 75", "restart": 3}

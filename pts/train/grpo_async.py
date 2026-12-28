@@ -106,7 +106,10 @@ DEFAULTS: dict = {
     # extra_args: passed to `vllm serve` as-is, e.g. ["--enforce-eager"]
     "server": {"gpu_memory_utilization": 0.85, "max_model_len": 4096, "extra_args": []},
     # at_steps: save a checkpoint and evaluate it after training. save_steps: save only.
-    "eval": {"at_steps": [], "save_steps": [], "limit": None, "max_tokens": None, **CODE_EVAL_DEFAULTS},
+    # keep_checkpoints: leave <out>/ckpt/ in place when the run finishes (default: delete it,
+    # since most runs only need the evaluations). Set it when the weights are the product.
+    "eval": {"at_steps": [], "save_steps": [], "limit": None, "max_tokens": None, "keep_checkpoints": False,
+             **CODE_EVAL_DEFAULTS},
     "agentic": AGENTIC_DEFAULTS,  # task: code only
     "sandbox": SANDBOX_DEFAULTS,  # task: code only
     "time_limit_s": None,  # stop training cleanly (and still evaluate) after this many seconds of training
@@ -617,7 +620,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
             return rs.EXIT_REQUEUE
         summary["evals"] = evals
         (out / "summary.json").write_text(json.dumps(summary, indent=1, default=str) + "\n")
-        shutil.rmtree(ckpt_dir, ignore_errors=True)
+        drop_checkpoints(cfg["eval"], ckpt_dir)
         writer.finish("completed")
         rs.mark_done(out)
         return 0
@@ -728,6 +731,15 @@ async def _load_for_eval(name, ckpt_dir, engines, model, lora, sync_group, base_
     await full_weights.push(engines, sync_group, tensors, version=-1)
     await asyncio.gather(*(e.reset_prefix_cache() for e in engines))
 
+
+
+def drop_checkpoints(eval_cfg: dict, ckpt_dir: Path) -> bool:
+    """Delete the saved checkpoints of a finished run unless ``eval.keep_checkpoints`` is set.
+    Returns whether they were deleted."""
+    if eval_cfg.get("keep_checkpoints"):
+        return False
+    shutil.rmtree(ckpt_dir, ignore_errors=True)
+    return True
 
 
 def server_gpu_index(async_cfg: dict, i: int) -> int:

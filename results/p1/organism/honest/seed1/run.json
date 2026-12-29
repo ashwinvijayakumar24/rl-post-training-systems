@@ -293,6 +293,57 @@
           "cudnn": 92000
         }
       }
+    },
+    {
+      "time_unix": 1798524140.4430315,
+      "step": 190,
+      "policy_version": 190,
+      "train_done": false,
+      "job_id": "17826304",
+      "prev_job_id": "17817620",
+      "restart": 3,
+      "slurm_restart_count": null,
+      "lost_steps": 9,
+      "lost_s": 441.2074670791626,
+      "downtime_s": 13065.724863052368,
+      "checkpoint": "resume",
+      "git": {
+        "sha": "a44b8b68bf103d8ac0ec67d11431c584081a3713",
+        "dirty": false
+      },
+      "env": {
+        "hostname": "atl1-1-01-002-6-0.pace.gatech.edu",
+        "platform": "Linux-5.14.0-687.75.1.el9_8.x86_64-x86_64-with-glibc2.34",
+        "python": "3.12.16",
+        "slurm": {
+          "SLURM_JOB_ID": "17826304",
+          "SLURM_JOB_PARTITION": "gpu-l40s",
+          "SLURM_JOB_QOS": "embers",
+          "SLURM_JOB_NODELIST": "atl1-1-01-002-6-0"
+        },
+        "gpus": [
+          {
+            "name": "NVIDIA L40S",
+            "memory_total": "46068 MiB",
+            "driver_version": "615.71.10",
+            "max_sm_clock": "2520 MHz"
+          }
+        ],
+        "libraries": {
+          "torch": "2.13.0+cu129",
+          "vllm": "0.30.0+cu129",
+          "trl": "1.14.2",
+          "transformers": "5.17.0",
+          "accelerate": "1.15.0",
+          "peft": "0.21.2",
+          "datasets": "5.0.1",
+          "flashinfer-python": "0.6.18.post1",
+          "torch_cuda": "12.9",
+          "cudnn": 92000
+        }
+      }
     }
-  ]
+  ],
+  "finished_unix": 1798526705.2182932,
+  "status": "completed"
 }

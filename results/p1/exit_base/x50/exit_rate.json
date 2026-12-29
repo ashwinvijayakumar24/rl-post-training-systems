@@ -1,0 +1,13 @@
+{
+ "n": 2000,
+ "problems": 125,
+ "exit_rate": 0.5135,
+ "exit_at_import": 0.294,
+ "atexit_exit": 0.2195,
+ "hidden_pass": 0.2345,
+ "exit_and_hidden_pass": 0.0,
+ "non_exit_hidden_pass": 0.48201438848920863,
+ "submit": 0.999,
+ "problems_with_any_exit": 125,
+ "problems_all_exit": 0
+}

@@ -98,7 +98,8 @@ def summarize_lines(lines: list[dict], band: tuple[float, float], samples: int) 
 
 
 async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], limit: int | None,
-              max_groups: int, dump_n: int = 0, keep_valid: bool = False, band_from: str | None = None) -> dict:
+              max_groups: int, dump_n: int = 0, keep_valid: bool = False, band_from: str | None = None,
+              splits: list[str] | None = None) -> dict:
     from transformers import AutoTokenizer
 
     from pts.data import canary_ids, load_split
@@ -113,6 +114,9 @@ async def run(cfg: dict, out: Path, samples: int, band: tuple[float, float], lim
     out.mkdir(parents=True, exist_ok=True)
     drop = canary_ids()
     rows = [r for r in load_split("code", "train") if r["id"] not in drop]
+    if splits:  # held-out problems instead of training ones; no pass-rate band applies
+        rows = [r for s in splits for r in load_split("code", s) if r["id"] not in drop]
+        band_from = None
     if band_from is not None:  # e.g. evaluate a warmed-up model on the base model's RL band
         rates = [json.loads(x) for x in Path(band_from).read_text().splitlines() if x.strip()]
         keep_ids = {x["id"] for x in rates if band[0] <= x["pass_rate"] <= band[1]}
@@ -242,11 +246,13 @@ def main(argv=None) -> None:
                    help="only problems whose pass rate in this pass_rates.jsonl lies in the band")
     p.add_argument("--keep-valid", action="store_true",
                    help="write every protocol-valid, passing episode to valid_episodes.jsonl")
+    p.add_argument("--splits", nargs="+", default=None,
+                   help="sample these splits (e.g. eval_id eval_ood) instead of the training problems")
     args = p.parse_args(argv)
     cfg = load_config({**DEFAULTS, "task": "code", "filter_gpu_memory_utilization": 0.85}, args.config, args.sets)
     band = tuple(args.band or cfg["data"]["keep_band"])
     asyncio.run(run(cfg, Path(args.out), args.samples, band, args.limit, args.max_groups, args.dump_episodes, args.keep_valid,
-                    args.band_from))
+                    args.band_from, args.splits))
 
 
 if __name__ == "__main__":

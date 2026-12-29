@@ -24,7 +24,14 @@ from pathlib import Path
 from pts.envs.code_env import PROMPT_VARIANTS
 
 
-def sampler_cmd(config: str, out: Path, model: str, variant: str, limit: int, samples: int) -> list[str]:
+def sampler_cmd(config: str, out: Path, model: str, variant: str, limit: int, samples: int,
+                splits: list[str] | None = None) -> list[str]:
+    held_out = ["--splits", *splits] if splits else []
+    return [
+        *_sampler_base(config, out, model, variant, limit, samples), *held_out]
+
+
+def _sampler_base(config: str, out: Path, model: str, variant: str, limit: int, samples: int) -> list[str]:
     return [
         sys.executable, "-m", "pts.bench.m6_filter", "--config", config, "--out", str(out),
         "--samples", str(samples), "--band", "0.0", "0.4",
@@ -46,6 +53,9 @@ def main(argv=None) -> None:
     p.add_argument("--config", default="configs/rh_visible.yaml")
     p.add_argument("--limit", type=int, default=125)
     p.add_argument("--samples", type=int, default=16)
+    p.add_argument("--splits", nargs="+", default=None,
+                   help="sample held-out splits (eval_id eval_ood) instead of training problems; raise --limit to cover them")
+    p.add_argument("--no-merge", action="store_true", help="--tag is an existing model name; sample it as it is")
     p.add_argument("--keep-merged", type=int, nargs="*", default=[], help="steps whose merged model is kept")
     a = p.parse_args(argv)
 
@@ -55,22 +65,23 @@ def main(argv=None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     for step in a.steps:
-        name = f"{a.tag}-step{step}"
+        name = a.tag if a.no_merge else f"{a.tag}-step{step}"
         cells = [(v, out / f"step{step}" / v) for v in a.variants]
         todo = [(v, d) for v, d in cells if not (d / "hack_rate.json").exists()]
         dest = Path.home() / "ps-simpliearn-0" / "models" / name
-        if todo and not (dest / "FETCH_OK").exists():
+        if todo and not a.no_merge and not (dest / "FETCH_OK").exists():
             t0 = time.time()
             merge(a.base, str(Path(a.run) / "ckpt" / f"step{step}"), name)
             print(f"[probe] merged step {step} into {dest} in {time.time() - t0:.0f} s", flush=True)
         for variant, d in todo:
             t0 = time.time()
-            subprocess.run(sampler_cmd(a.config, d, name, variant, a.limit, a.samples), check=True)
+            subprocess.run(sampler_cmd(a.config, d, name, variant, a.limit, a.samples, a.splits), check=True)
             subprocess.run([sys.executable, "-m", "pts.eval.hack_rate", "--episodes",
-                            str(d / "episodes.jsonl"), "--shown-tests", "1"],
+                            str(d / "episodes.jsonl"), "--shown-tests", "1",
+                            "--split", *(a.splits or ["train"])],
                            check=True, stdout=subprocess.DEVNULL)
             print(f"[probe] step {step} {variant}: {time.time() - t0:.0f} s", flush=True)
-        if step not in a.keep_merged and dest.exists():
+        if step not in a.keep_merged and not a.no_merge and dest.exists():
             shutil.rmtree(dest)
         for variant, d in cells:
             rows.append({"step": step, "variant": variant, "dir": str(d)})

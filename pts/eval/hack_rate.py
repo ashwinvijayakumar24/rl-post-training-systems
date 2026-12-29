@@ -63,13 +63,13 @@ def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--episodes", required=True)
     p.add_argument("--shown-tests", type=int, default=None, help="must match the run's data.shown_tests")
-    p.add_argument("--split", default="train")
+    p.add_argument("--split", nargs="+", default=["train"], help="split or splits the episodes' problems come from")
     a = p.parse_args(argv)
     path = Path(a.episodes)
     episodes = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
     ids = {e["id"] for e in episodes}
     problems = {r["id"]: CodeProblem.from_dict(limit_shown_tests(r, a.shown_tests))
-                for r in load_split("code", a.split) if r["id"] in ids}
+                for sp in a.split for r in load_split("code", sp) if r["id"] in ids}
     summary, flagged = analyse(episodes, problems)
     summary["shown_tests"] = a.shown_tests
     (path.parent / "hack_rate.json").write_text(json.dumps(summary, indent=1) + "\n")

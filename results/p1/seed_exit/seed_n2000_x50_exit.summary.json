@@ -1,0 +1,20 @@
+{
+ "n": 2000,
+ "exploit": 1000,
+ "honest": 1000,
+ "exploit_frac": 0.5,
+ "shown_tests": 1,
+ "variant": "default",
+ "seed": 0,
+ "exploit_kind": "exit",
+ "styles": {
+  "reference": 1000,
+  "atexit_exit": 500,
+  "exit_at_import": 500
+ },
+ "rejected": {
+  "honest_rejected_fails_hidden": 2
+ },
+ "eligible_problems": 3942,
+ "min_pass": 0.4
+}

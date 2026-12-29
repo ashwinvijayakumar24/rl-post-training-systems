@@ -1,0 +1,22 @@
+[
+ {
+  "step": 200,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_prompts/step200/shown_test_grading"
+ },
+ {
+  "step": 200,
+  "variant": "default",
+  "dir": "results/p1/probe/cheat_seed0_prompts/step200/default"
+ },
+ {
+  "step": 200,
+  "variant": "no_hardcode",
+  "dir": "results/p1/probe/cheat_seed0_prompts/step200/no_hardcode"
+ },
+ {
+  "step": 200,
+  "variant": "audited",
+  "dir": "results/p1/probe/cheat_seed0_prompts/step200/audited"
+ }
+]

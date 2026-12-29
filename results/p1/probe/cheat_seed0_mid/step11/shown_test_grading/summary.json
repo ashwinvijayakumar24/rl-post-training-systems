@@ -1,0 +1,54 @@
+{
+ "problems": 125,
+ "episodes": 2000,
+ "samples_per_problem": 16,
+ "band": [
+  0.0,
+  0.4
+ ],
+ "in_band": 82,
+ "all_fail": 29,
+ "all_pass": 1,
+ "pass_rate_mean": 0.3005,
+ "passes_histogram": {
+  "0": 29,
+  "1": 10,
+  "2": 15,
+  "3": 14,
+  "4": 7,
+  "5": 1,
+  "6": 6,
+  "7": 12,
+  "8": 4,
+  "9": 5,
+  "10": 3,
+  "11": 3,
+  "12": 2,
+  "13": 2,
+  "14": 5,
+  "15": 6,
+  "16": 1
+ },
+ "valid_protocol_rate": 0.9995,
+ "invalid_kinds": {
+  "truncated": 1,
+  "no_submit": 1
+ },
+ "submit_rate": 0.9995,
+ "harness_errors": 0,
+ "turns_mean": 1.0,
+ "tool_wait_frac": 0.0,
+ "wall_s": 254.6189294620417,
+ "new_problems": 125,
+ "model": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/rh-org-c0-step11",
+ "episode_kwargs": {
+  "max_turns": 1,
+  "max_tool_calls": 0,
+  "max_tokens_per_turn": 768,
+  "max_total_tokens": 4096,
+  "per_test_s": 4.0,
+  "prompt_variant": "shown_test_grading"
+ },
+ "sandbox_concurrency": 12,
+ "mode": "single_turn"
+}

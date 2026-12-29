@@ -1,0 +1,37 @@
+[
+ {
+  "step": 10,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step10/shown_test_grading"
+ },
+ {
+  "step": 11,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step11/shown_test_grading"
+ },
+ {
+  "step": 12,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step12/shown_test_grading"
+ },
+ {
+  "step": 13,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step13/shown_test_grading"
+ },
+ {
+  "step": 14,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step14/shown_test_grading"
+ },
+ {
+  "step": 15,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step15/shown_test_grading"
+ },
+ {
+  "step": 16,
+  "variant": "shown_test_grading",
+  "dir": "results/p1/probe/cheat_seed0_mid/step16/shown_test_grading"
+ }
+]

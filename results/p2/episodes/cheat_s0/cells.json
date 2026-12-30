@@ -1,0 +1,12 @@
+[
+ {
+  "step": 11,
+  "variant": "shown_test_grading",
+  "dir": "results/p2/episodes/cheat_s0/step11/shown_test_grading"
+ },
+ {
+  "step": 200,
+  "variant": "shown_test_grading",
+  "dir": "results/p2/episodes/cheat_s0/step200/shown_test_grading"
+ }
+]

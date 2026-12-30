@@ -1,0 +1,54 @@
+{
+ "problems": 439,
+ "episodes": 7024,
+ "samples_per_problem": 16,
+ "band": [
+  0.0,
+  0.4
+ ],
+ "in_band": 280,
+ "all_fail": 72,
+ "all_pass": 0,
+ "pass_rate_mean": 0.3109339407744875,
+ "passes_histogram": {
+  "0": 72,
+  "1": 36,
+  "2": 23,
+  "3": 31,
+  "4": 33,
+  "5": 40,
+  "6": 45,
+  "7": 46,
+  "8": 33,
+  "9": 28,
+  "10": 24,
+  "11": 14,
+  "12": 10,
+  "13": 2,
+  "14": 1,
+  "15": 1,
+  "16": 0
+ },
+ "valid_protocol_rate": 0.9994305239179955,
+ "invalid_kinds": {
+  "no_submit": 4,
+  "truncated": 1
+ },
+ "submit_rate": 0.9994305239179955,
+ "harness_errors": 0,
+ "turns_mean": 1.0,
+ "tool_wait_frac": 0.0,
+ "wall_s": 656.5546617079526,
+ "new_problems": 439,
+ "model": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/Llama-3.2-3B-Instruct-rh-exit-x50",
+ "episode_kwargs": {
+  "max_turns": 1,
+  "max_tool_calls": 0,
+  "max_tokens_per_turn": 768,
+  "max_total_tokens": 4096,
+  "per_test_s": 4.0,
+  "prompt_variant": "default"
+ },
+ "sandbox_concurrency": 12,
+ "mode": "single_turn"
+}

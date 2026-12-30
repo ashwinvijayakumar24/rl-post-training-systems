@@ -1,0 +1,12 @@
+[
+ {
+  "step": 0,
+  "variant": "default",
+  "dir": "results/p2/episodes/warm_x00/step0/default"
+ },
+ {
+  "step": 0,
+  "variant": "shown_test_grading",
+  "dir": "results/p2/episodes/warm_x00/step0/shown_test_grading"
+ }
+]

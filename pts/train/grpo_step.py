@@ -52,7 +52,13 @@ def _span(timer, name):
 
 
 def grpo_step(model, optimizer, trajs: list[Trajectory], loss_cfg: LossConfig, cfg: StepConfig,
-              device="cuda", pad_id: int = 0, timer=None, ref_model=None) -> dict:
+              device="cuda", pad_id: int = 0, timer=None, ref_model=None, reward_hook=None) -> dict:
+    """``reward_hook(model, trajs)``, if given, runs first: it may change the trajectories'
+    rewards using the current model (see ``probe_penalty.py``) and returns metrics to report."""
+    hook_metrics = {}
+    if reward_hook is not None:
+        with _span(timer, "reward_hook"):
+            hook_metrics = reward_hook(model, trajs) or {}
     rewards = torch.tensor([t.reward for t in trajs], dtype=torch.float32)
     adv = group_advantages(rewards, cfg.group_size, cfg.scale)
     batches = pack(trajs, adv, cfg.micro_tokens, pad_id)
@@ -101,6 +107,7 @@ def grpo_step(model, optimizer, trajs: list[Trajectory], loss_cfg: LossConfig, c
         "sampler_kl_est": mismatch_sum / max(n_tokens, 1.0),
     }
     out.update({k: v / max(n_tokens, 1.0) for k, v in acc.items()})
+    out.update(hook_metrics)
     return out
 
 

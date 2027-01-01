@@ -77,6 +77,7 @@ from pts.train.code_task import AGENTIC_DEFAULTS, CODE_EVAL_DEFAULTS, SANDBOX_DE
 from pts.train.grpo_step import StepConfig, grpo_step
 from pts.train.grpo_sync import make_lr_schedule, resolve_model
 from pts.train.pg_loss import LossConfig
+from pts.train.probe_penalty import ProbePenalty
 
 DEFAULTS: dict = {
     "model": "1b",
@@ -363,6 +364,10 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
         elif restored:
             await full_weights.push(engines, sync_group, full_weights.serving_tensors(model), version)
         pad_id = tok.pad_token_id or tok.eos_token_id
+        probe = ProbePenalty.from_config(cfg.get("probe_penalty"), tok.all_special_ids)
+        reward_hook = (lambda m, ts: probe.apply(m, ts, pad_id)) if probe is not None else None
+        if probe is not None:
+            print(f"probe penalty: point {probe.point}, weight {probe.weight}", flush=True)
         loss_cfg = LossConfig(max_completion_length=max_completion_length, **lc)
         step_cfg = StepConfig(group_size=g["num_generations"], scale=g["scale"], micro_tokens=g["micro_tokens"],
                               max_grad_norm=g["max_grad_norm"], temperature=g["temperature"])
@@ -466,7 +471,7 @@ async def run(cfg: dict, out: Path, preempt: rs.Preemption | None = None) -> int
                     trained_pos.add(stream.yielded[grp[0].info["admit_index"] - base_idx])
                 trajs = [t for grp in groups for t in grp]
                 metrics = await loop.run_in_executor(None, lambda: grpo_step(model, opt, trajs, loss_cfg, step_cfg,  # noqa: B023
-                                                                               pad_id=pad_id))
+                                                                               pad_id=pad_id, reward_hook=reward_hook))
                 metrics["lr"] = opt.param_groups[0]["lr"]
                 metrics["gpus"] = telemetry.sample()  # clocks/thermals: a throttled node shows up here
                 sched.step()

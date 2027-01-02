@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class FakeTok:
     pad_token_id = 0
     eos_token_id = 1
+    all_special_ids = [0, 1]
 
 
 class FakeTask:
